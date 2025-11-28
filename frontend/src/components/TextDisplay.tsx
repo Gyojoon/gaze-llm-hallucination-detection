@@ -6,7 +6,7 @@ interface TextDisplayProps {
     text: string;
     verifiedSpans: Record<string, VerifySpanResponse>;
     activeSpanId: string | null;
-    onSpanGaze: (spanId: string | null, text: string | null, timestamp: number, x: number, y: number) => void;
+    onSpanGaze: (spanId: string | null, text: string | null, timestamp: number) => void;
     onSpanClick: (spanId: string, text: string) => void;
 }
 
@@ -40,7 +40,6 @@ export const TextDisplay = forwardRef<TextDisplayHandle, TextDisplayProps>(({
         checkGaze: (x: number, y: number) => {
             if (!containerRef.current) return;
 
-            // Find which span is under the gaze
             let foundSpanId: string | null = null;
 
             for (const [id, el] of spanRefs.current) {
@@ -51,15 +50,8 @@ export const TextDisplay = forwardRef<TextDisplayHandle, TextDisplayProps>(({
                 }
             }
 
-            if (foundSpanId) {
-                const span = spans.find(s => s.id === foundSpanId);
-                if (span) {
-                    onSpanGaze(foundSpanId, span.text, Date.now(), x, y);
-                }
-            } else {
-                // Notify when gaze leaves any span
-                onSpanGaze(null, null, Date.now(), x, y);
-            }
+            const span = foundSpanId ? spans.find(s => s.id === foundSpanId) : null;
+            onSpanGaze(foundSpanId, span?.text || null, Date.now());
         }
     }), [onSpanGaze, spans]);
 

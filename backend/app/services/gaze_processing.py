@@ -1,3 +1,17 @@
+"""
+EXPERIMENTAL / FUTURE USE
+
+This module implements regression detection and uncertainty scoring based on gaze patterns.
+Currently NOT USED in the main application (which uses simpler dwell-time triggering).
+
+This code is kept for potential future enhancement to detect:
+- Re-reading patterns (user looks back at previously read text)
+- Regression detection (multiple visits to same span)
+- Uncertainty scoring based on gaze behavior
+
+See README.md "Potential Enhancements" section for planned features.
+"""
+
 from typing import List, Dict
 from app.models.schemas import GazeEvent, SpanUncertainty
 

@@ -3,7 +3,7 @@ import { TextDisplay, TextDisplayHandle } from './components/TextDisplay';
 import { EvidencePanel } from './components/EvidencePanel';
 import { Header } from './components/Header';
 import { GazeCursor, GazeCursorHandle } from './components/GazeCursor';
-import { generateText, verifySpan, VerifySpanResponse, GazeEvent, getConfig, getEyeTrackerStatus } from './api/client';
+import { generateText, verifySpan, VerifySpanResponse, getConfig, getEyeTrackerStatus } from './api/client';
 import { gazeClient, GazeData } from './lib/gazeClient';
 
 const TOPICS = [
@@ -21,10 +21,8 @@ function App() {
     const [isTracking, setIsTracking] = useState(false);
     const [eyeTrackerConnected, setEyeTrackerConnected] = useState(false);
     const [eyeTrackerInfo, setEyeTrackerInfo] = useState<string>("");
-    // Removed currentGaze state to prevent re-renders
     const [activeSpanId, setActiveSpanId] = useState<string | null>(null);
-    const [dwellTimeMs, setDwellTimeMs] = useState(2000); // Default fallback
-
+    const [dwellTimeMs, setDwellTimeMs] = useState(2000);
     const [verifiedSpans, setVerifiedSpans] = useState<Record<string, VerifySpanResponse>>({});
 
     // Verification state
@@ -42,8 +40,6 @@ function App() {
         firstSeen: 0
     });
 
-    // Gaze buffering
-    const gazeBuffer = useRef<GazeEvent[]>([]);
     const gazeState = useRef<{ spanId: string | null; startTime: number; verified: boolean }>({
         spanId: null,
         startTime: 0,
@@ -57,26 +53,19 @@ function App() {
         const unsubscribe = gazeClient.subscribe((data: GazeData) => {
             if (!isTracking) return;
 
-            // Map normalized coordinates (0-1) to screen pixels
+            // Convert normalized coordinates (0-1) to viewport coordinates
             const screenX = data.x * window.screen.width;
             const screenY = data.y * window.screen.height;
-
-            // Map screen pixels to client (viewport) pixels
-            // We subtract the window position from the screen position
-            const clientX = screenX - window.screenX;
-
-            // For Y, we also need to account for the browser UI (tabs, address bar)
-            // window.outerHeight - window.innerHeight gives us the total UI height + borders
-            // This is an approximation, but better than assuming fullscreen
             const browserUIHeight = window.outerHeight - window.innerHeight;
+            const clientX = screenX - window.screenX;
             const clientY = screenY - window.screenY - browserUIHeight;
 
-            // Update cursor position directly without re-render
+            // Update cursor position
             if (gazeCursorRef.current) {
                 gazeCursorRef.current.setPosition(clientX, clientY);
             }
 
-            // Check for span intersection directly
+            // Check for span intersection
             if (textDisplayRef.current) {
                 textDisplayRef.current.checkGaze(clientX, clientY);
             }
@@ -125,26 +114,6 @@ function App() {
         setIsTracking(!isTracking);
     }, [isTracking, checkEyeTrackerStatus]);
 
-    // Periodic processing
-    useEffect(() => {
-        if (!isTracking) return;
-
-        const interval = setInterval(async () => {
-            if (gazeBuffer.current.length > 0) {
-                // Clear buffer periodically if we were processing it
-                // But since we removed uncertainty processing, maybe we don't need to do anything?
-                // Or maybe we still want to clear it to avoid memory leaks if we were accumulating?
-                // Actually, gazeBuffer is pushed to in handleSpanGaze.
-                // If we don't process it, it will grow indefinitely?
-                // handleSpanGaze pushes to gazeBuffer.
-                // If we remove processGaze, we should probably stop pushing to buffer or clear it.
-                gazeBuffer.current = [];
-            }
-        }, 2000); // Process every 2 seconds
-
-        return () => clearInterval(interval);
-    }, [isTracking]);
-
     const handleGenerateText = async () => {
         setIsGenerating(true);
         try {
@@ -178,36 +147,23 @@ function App() {
         }
     }, [text, isVerifying]);
 
-    const handleSpanGaze = useCallback((spanId: string | null, spanText: string | null, timestamp: number, x: number, y: number) => {
+    const handleSpanGaze = useCallback((spanId: string | null, spanText: string | null, timestamp: number) => {
         if (!isTracking) return;
 
         const currentSpanId = gazeState.current.spanId;
 
-        // Stabilization logic
+        // Stabilization: prevent rapid switching between spans
         if (spanId !== currentSpanId) {
-            // We are looking at something new (or null)
             if (stabilization.current.candidateSpanId === spanId) {
-                // We have been looking at this candidate for a while?
+                // Confirm switch after 150ms on same candidate
                 if (timestamp - stabilization.current.firstSeen > 150) {
-                    // Confirmed switch!
-                    // If switching to null (lost gaze), reset state
                     if (spanId === null) {
-                        gazeState.current = {
-                            spanId: null,
-                            startTime: 0,
-                            verified: false
-                        };
+                        gazeState.current = { spanId: null, startTime: 0, verified: false };
                         setActiveSpanId(null);
                     } else {
-                        // Switching to a new span
-                        gazeState.current = {
-                            spanId,
-                            startTime: timestamp,
-                            verified: false
-                        };
+                        gazeState.current = { spanId, startTime: timestamp, verified: false };
                         setActiveSpanId(spanId);
                     }
-                    // Reset stabilization
                     stabilization.current = { candidateSpanId: null, firstSeen: 0 };
                 }
             } else {
@@ -215,31 +171,20 @@ function App() {
                 stabilization.current = { candidateSpanId: spanId, firstSeen: timestamp };
             }
         } else {
-            // We are looking at the current span (stable)
+            // Stable gaze on current span
             stabilization.current = { candidateSpanId: null, firstSeen: 0 };
 
-            // Process dwell time if we are on a valid span
+            // Check dwell time for verification
             if (currentSpanId !== null) {
                 const elapsed = timestamp - gazeState.current.startTime;
                 if (!gazeState.current.verified && (elapsed >= dwellTimeMs)) {
                     gazeState.current.verified = true;
-                    // Note: spanText might be null if we are processing a "stable" hit 
-                    // but the current event passed null (unlikely if spanId matches, but possible if logic changes).
-                    // Actually, if spanId matches currentSpanId, spanText should be valid for that span.
-                    // But handleSpanGaze args come from the event.
                     if (spanText) {
                         triggerVerification(currentSpanId, spanText);
                     }
                 }
             }
         }
-
-        gazeBuffer.current.push({
-            spanId: spanId || "unknown", // Fallback for buffer
-            timestamp,
-            rawX: x,
-            rawY: y
-        });
     }, [isTracking, triggerVerification, dwellTimeMs]);
 
     const handleSpanClick = (spanId: string, spanText: string) => {

@@ -1,12 +1,10 @@
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter
 from app.models.schemas import (
     GenerateTextRequest, GenerateTextResponse,
-    ProcessGazeRequest, ProcessGazeResponse,
     VerifySpanRequest, VerifySpanResponse,
     EyeTrackerStatusResponse
 )
 from app.services.gemini_service import gemini_service
-from app.services.gaze_processing import gaze_processor
 from app.services.tobii_service import tobii_service
 
 import logging
@@ -24,8 +22,8 @@ async def root():
         "endpoints": {
             "health": "/api/health",
             "generate_text": "/api/generate_text",
-            "process_gaze": "/api/process_gaze",
             "verify_span": "/api/verify_span",
+            "eye_tracker_status": "/api/eye_tracker_status",
             "websocket": "/ws/gaze"
         },
         "status": "running"
@@ -42,13 +40,6 @@ async def generate_text(request: GenerateTextRequest):
     text = await gemini_service.generate_text(request.prompt)
     logger.info(f"Generated text length: {len(text)}")
     return GenerateTextResponse(text=text)
-
-@router.post("/process_gaze", response_model=ProcessGazeResponse)
-async def process_gaze(request: ProcessGazeRequest):
-    uncertain_spans = gaze_processor.process(request.events)
-    if uncertain_spans:
-        logger.info(f"Found {len(uncertain_spans)} uncertain spans")
-    return ProcessGazeResponse(uncertainSpans=uncertain_spans)
 
 @router.post("/verify_span", response_model=VerifySpanResponse)
 async def verify_span(request: VerifySpanRequest):

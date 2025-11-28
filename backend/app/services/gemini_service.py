@@ -134,11 +134,10 @@ Write in an engaging, informative style suitable for a general audience."""
         sources = []
         search_entry_point = None
         
-        # From grounding metadata
+        # Extract from grounding metadata
         if response.candidates and response.candidates[0].grounding_metadata:
             metadata = response.candidates[0].grounding_metadata
             
-            # Extract search entry point
             if metadata.search_entry_point and metadata.search_entry_point.rendered_content:
                 search_entry_point = metadata.search_entry_point.rendered_content
             
@@ -152,41 +151,35 @@ Write in an engaging, informative style suitable for a general audience."""
                             score=1.0
                         ))
         
-        # Merge with JSON sources to get better snippets if available
+        # Merge with JSON sources for better snippets
         json_sources = data.get("sources", [])
-        merged_sources = []
+        json_by_url = {src.get("url"): src for src in json_sources if src.get("url")}
         
+        merged_sources = []
         for g_source in sources:
-            # Try to find matching source in JSON to get better snippet
-            best_match = None
-            for j_source in json_sources:
-                if j_source.get("url") == g_source.url:
-                    best_match = j_source
-                    break
-            
-            if best_match:
+            if g_source.url in json_by_url:
+                j_src = json_by_url[g_source.url]
                 merged_sources.append(RetrievedSource(
-                    title=best_match.get("title") or g_source.title,
+                    title=j_src.get("title") or g_source.title,
                     url=g_source.url,
-                    snippet=best_match.get("snippet") or g_source.snippet,
-                    score=best_match.get("score", g_source.score)
+                    snippet=j_src.get("snippet") or g_source.snippet,
+                    score=j_src.get("score", 1.0)
                 ))
             else:
                 merged_sources.append(g_source)
 
-        # If no grounding metadata sources, fallback to JSON sources
-        if not merged_sources and json_sources:
-            for src in json_sources:
-                merged_sources.append(RetrievedSource(
-                    title=src.get("title", "Unknown Source"),
-                    url=src.get("url", "#"),
-                    snippet=src.get("snippet", "No snippet available"),
-                    score=src.get("score", 0.8)
-                ))
+        # Fallback to JSON sources if no grounding metadata
+        if not merged_sources:
+            merged_sources = [RetrievedSource(
+                title=src.get("title", "Unknown Source"),
+                url=src.get("url", "#"),
+                snippet=src.get("snippet", "No snippet available"),
+                score=src.get("score", 0.8)
+            ) for src in json_sources]
 
-        # Deduplicate
-        unique_sources = []
+        # Deduplicate by URL
         seen_urls = set()
+        unique_sources = []
         for s in merged_sources:
             if s.url not in seen_urls and s.url != "#":
                 unique_sources.append(s)

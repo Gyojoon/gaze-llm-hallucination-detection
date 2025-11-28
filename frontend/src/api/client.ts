@@ -11,16 +11,6 @@ export interface GenerateTextResponse {
     text: string;
 }
 
-export interface SpanUncertainty {
-    spanId: string;
-    uncertaintyScore: number;
-    reason?: string;
-}
-
-export interface ProcessGazeResponse {
-    uncertainSpans: SpanUncertainty[];
-}
-
 export interface RetrievedSource {
     title: string;
     url: string;
@@ -37,18 +27,6 @@ export interface VerifySpanResponse {
 
 export const generateText = async (prompt?: string) => {
     const response = await api.post<GenerateTextResponse>('/generate_text', { prompt });
-    return response.data;
-};
-
-export interface GazeEvent {
-    spanId: string;
-    timestamp: number;
-    rawX: number;
-    rawY: number;
-}
-
-export const processGaze = async (events: GazeEvent[]) => {
-    const response = await api.post<ProcessGazeResponse>('/process_gaze', { events });
     return response.data;
 };
 
