@@ -7,7 +7,7 @@ VERIFICATION_SOURCE_COUNT = 3
 VERIFICATION_DWELL_TIME_MS = 2000
 
 # Mocking the LLM Response: using a hardcoded text instead of actual LLM call
-MOCK_LLM_RESPONSE = True
+MOCK_LLM_RESPONSE = False
 
 # Hardcoded text for testing
 SAMPLE_TEXT = "The Eiffel Tower is one of the most iconic landmarks in the world. Located in Paris, France, it was completed in 1889 as the entrance arch to the 1889 World's Fair. The tower is made entirely of stainless steel, which gives it its unique shine. Standing at 500 meters tall, it offers breathtaking views of the city. Millions of visitors from around the globe come to see the Eiffel Tower each year, making it a symbol of France's cultural heritage."

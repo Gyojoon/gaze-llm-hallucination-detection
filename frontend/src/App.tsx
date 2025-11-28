@@ -6,8 +6,17 @@ import { GazeCursor, GazeCursorHandle } from './components/GazeCursor';
 import { generateText, verifySpan, VerifySpanResponse, GazeEvent, getConfig } from './api/client';
 import { gazeClient, GazeData } from './lib/gazeClient';
 
+const TOPICS = [
+    "Science and Technology",
+    "Health and Wellness",
+    "Social and Community Issues",
+    "History and Culture",
+    "Personal Development and Relationships"
+];
+
 function App() {
     const [text, setText] = useState<string>("");
+    const [selectedTopic, setSelectedTopic] = useState<string>(TOPICS[0]);
     const [isGenerating, setIsGenerating] = useState(false);
     const [isTracking, setIsTracking] = useState(false);
     // Removed currentGaze state to prevent re-renders
@@ -109,7 +118,7 @@ function App() {
     const handleGenerateText = async () => {
         setIsGenerating(true);
         try {
-            const res = await generateText();
+            const res = await generateText(selectedTopic);
             setText(res.text);
             setVerificationResult(null);
             setVerifiedSpans({});
@@ -218,6 +227,9 @@ function App() {
                 isGenerating={isGenerating}
                 onGenerate={handleGenerateText}
                 onToggleTracking={() => setIsTracking(!isTracking)}
+                topics={TOPICS}
+                selectedTopic={selectedTopic}
+                onTopicChange={setSelectedTopic}
             />
 
             {/* Main Content */}

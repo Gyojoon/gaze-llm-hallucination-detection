@@ -6,13 +6,19 @@ interface HeaderProps {
     isGenerating: boolean;
     onGenerate: () => void;
     onToggleTracking: () => void;
+    topics: string[];
+    selectedTopic: string;
+    onTopicChange: (topic: string) => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({
     isTracking,
     isGenerating,
     onGenerate,
-    onToggleTracking
+    onToggleTracking,
+    topics,
+    selectedTopic,
+    onTopicChange
 }) => {
     return (
         <header className="sticky top-0 z-40 w-full backdrop-blur-lg bg-white/80 border-b border-slate-200/60 supports-[backdrop-filter]:bg-white/60">
@@ -26,6 +32,16 @@ export const Header: React.FC<HeaderProps> = ({
                     </div>
 
                     <div className="flex items-center gap-4">
+                        <select
+                            className="px-3 py-2 border rounded-lg text-slate-700 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                            value={selectedTopic}
+                            onChange={e => onTopicChange(e.target.value)}
+                            disabled={isGenerating}
+                        >
+                            {topics.map(topic => (
+                                <option key={topic} value={topic}>{topic}</option>
+                            ))}
+                        </select>
                         {isTracking && (
                             <div className="flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium border bg-emerald-50 text-emerald-700 border-emerald-200">
                                 <div className="w-1.5 h-1.5 rounded-full bg-emerald-500" />

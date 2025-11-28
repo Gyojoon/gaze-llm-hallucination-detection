@@ -39,10 +39,16 @@ class GeminiService:
             return "Error: Gemini API key not configured."
 
         try:
-            logger.info("Generating text with Gemini...")
+            # Construct a detailed prompt from the topic
+            full_prompt = f"""Generate a short informative paragraph (about 150-200 words) about {prompt}.
+The paragraph should contain some factual information that could be verified.
+Include specific details, statistics, or claims that can be fact-checked.
+Write in an engaging, informative style suitable for a general audience."""
+
+            logger.info(f"Generating text with Gemini for topic: {prompt}")
             response = self.client.models.generate_content(
                 model=GEMINI_MODEL_NAME,
-                contents=prompt
+                contents=full_prompt
             )
             return response.text
         except Exception as e:

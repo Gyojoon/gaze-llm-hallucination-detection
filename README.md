@@ -67,7 +67,7 @@ The backend is a Python FastAPI service that handles eye tracking and Gemini int
 
 5.  Run the server:
     ```bash
-    ./venv/bin/python3.10 app/main.py
+    python3.10 app/main.py
     ```
     The server will start at `http://0.0.0.0:8002`.
 

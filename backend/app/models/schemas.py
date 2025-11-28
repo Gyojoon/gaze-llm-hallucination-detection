@@ -2,7 +2,7 @@ from pydantic import BaseModel
 from typing import List, Optional
 
 class GenerateTextRequest(BaseModel):
-    prompt: Optional[str] = "Generate a short paragraph about the history of coffee."
+    prompt: Optional[str] = None
 
 class GenerateTextResponse(BaseModel):
     text: str
