@@ -3,7 +3,7 @@ import { TextDisplay, TextDisplayHandle } from './components/TextDisplay';
 import { EvidencePanel } from './components/EvidencePanel';
 import { Header } from './components/Header';
 import { GazeCursor, GazeCursorHandle } from './components/GazeCursor';
-import { generateText, verifySpan, VerifySpanResponse, GazeEvent, getConfig } from './api/client';
+import { generateText, verifySpan, VerifySpanResponse, GazeEvent, getConfig, getEyeTrackerStatus } from './api/client';
 import { gazeClient, GazeData } from './lib/gazeClient';
 
 const TOPICS = [
@@ -19,6 +19,8 @@ function App() {
     const [selectedTopic, setSelectedTopic] = useState<string>(TOPICS[0]);
     const [isGenerating, setIsGenerating] = useState(false);
     const [isTracking, setIsTracking] = useState(false);
+    const [eyeTrackerConnected, setEyeTrackerConnected] = useState(false);
+    const [eyeTrackerInfo, setEyeTrackerInfo] = useState<string>("");
     // Removed currentGaze state to prevent re-renders
     const [activeSpanId, setActiveSpanId] = useState<string | null>(null);
     const [dwellTimeMs, setDwellTimeMs] = useState(2000); // Default fallback
@@ -94,6 +96,34 @@ function App() {
             console.error("Failed to load config", err);
         });
     }, []);
+
+    // Check eye tracker status
+    const checkEyeTrackerStatus = useCallback(async () => {
+        try {
+            const status = await getEyeTrackerStatus();
+            setEyeTrackerConnected(status.isConnected);
+            setEyeTrackerInfo(status.deviceInfo || status.error || "");
+            return status.isConnected;
+        } catch (err) {
+            console.error("Failed to check eye tracker status", err);
+            setEyeTrackerConnected(false);
+            setEyeTrackerInfo("Failed to check status");
+            return false;
+        }
+    }, []);
+
+    // Handle toggle tracking with eye tracker validation
+    const handleToggleTracking = useCallback(async () => {
+        if (!isTracking) {
+            // Before starting tracking, check if eye tracker is connected
+            const isConnected = await checkEyeTrackerStatus();
+            if (!isConnected) {
+                alert("No eye tracker detected. Please connect an eye tracker device and try again.");
+                return;
+            }
+        }
+        setIsTracking(!isTracking);
+    }, [isTracking, checkEyeTrackerStatus]);
 
     // Periodic processing
     useEffect(() => {
@@ -226,10 +256,12 @@ function App() {
                 isTracking={isTracking}
                 isGenerating={isGenerating}
                 onGenerate={handleGenerateText}
-                onToggleTracking={() => setIsTracking(!isTracking)}
+                onToggleTracking={handleToggleTracking}
                 topics={TOPICS}
                 selectedTopic={selectedTopic}
                 onTopicChange={setSelectedTopic}
+                eyeTrackerConnected={eyeTrackerConnected}
+                eyeTrackerInfo={eyeTrackerInfo}
             />
 
             {/* Main Content */}

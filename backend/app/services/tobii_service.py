@@ -40,6 +40,47 @@ class TobiiService:
         except Exception as e:
             logger.error(f"Error initializing Tobii eye tracker: {e}")
 
+    def get_connection_status(self) -> dict:
+        """Returns the current connection status of the eye tracker."""
+        if tr is None:
+            return {
+                "isConnected": False,
+                "deviceInfo": None,
+                "error": "Tobii SDK not installed"
+            }
+        
+        try:
+            # Try to find eye trackers
+            found_eyetrackers = tr.find_all_eyetrackers()
+            
+            if not found_eyetrackers:
+                return {
+                    "isConnected": False,
+                    "deviceInfo": None,
+                    "error": "No eye tracker devices found"
+                }
+            
+            # Get the first eye tracker
+            eye_tracker = found_eyetrackers[0]
+            device_info = f"{eye_tracker.model} ({eye_tracker.address})"
+            
+            # Update the stored eye tracker if not already set
+            if not self.eye_tracker:
+                self.eye_tracker = eye_tracker
+            
+            return {
+                "isConnected": True,
+                "deviceInfo": device_info,
+                "error": None
+            }
+        except Exception as e:
+            logger.error(f"Error checking eye tracker connection: {e}")
+            return {
+                "isConnected": False,
+                "deviceInfo": None,
+                "error": str(e)
+            }
+
     def shutdown(self):
         """Cleans up resources."""
         if self.eye_tracker:

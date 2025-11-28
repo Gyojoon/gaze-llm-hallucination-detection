@@ -1,5 +1,5 @@
 import React from 'react';
-import { Play, Square, RefreshCw } from 'lucide-react';
+import { Play, Square, RefreshCw, AlertCircle } from 'lucide-react';
 
 interface HeaderProps {
     isTracking: boolean;
@@ -9,6 +9,8 @@ interface HeaderProps {
     topics: string[];
     selectedTopic: string;
     onTopicChange: (topic: string) => void;
+    eyeTrackerConnected: boolean;
+    eyeTrackerInfo?: string;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -18,7 +20,9 @@ export const Header: React.FC<HeaderProps> = ({
     onToggleTracking,
     topics,
     selectedTopic,
-    onTopicChange
+    onTopicChange,
+    eyeTrackerConnected,
+    eyeTrackerInfo
 }) => {
     return (
         <header className="sticky top-0 z-40 w-full backdrop-blur-lg bg-white/80 border-b border-slate-200/60 supports-[backdrop-filter]:bg-white/60">
@@ -42,10 +46,16 @@ export const Header: React.FC<HeaderProps> = ({
                                 <option key={topic} value={topic}>{topic}</option>
                             ))}
                         </select>
-                        {isTracking && (
-                            <div className="flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium border bg-emerald-50 text-emerald-700 border-emerald-200">
+                        {isTracking && eyeTrackerConnected && (
+                            <div className="flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium border bg-emerald-50 text-emerald-700 border-emerald-200" title={eyeTrackerInfo}>
                                 <div className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
                                 Eye Tracker Connected
+                            </div>
+                        )}
+                        {isTracking && !eyeTrackerConnected && (
+                            <div className="flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium border bg-amber-50 text-amber-700 border-amber-200">
+                                <AlertCircle className="w-3 h-3" />
+                                No Eye Tracker Detected
                             </div>
                         )}
 

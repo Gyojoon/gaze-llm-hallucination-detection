@@ -39,3 +39,8 @@ class VerifySpanResponse(BaseModel):
     explanation: Optional[str] = None
     searchEntryPoint: Optional[str] = None
     sources: List[RetrievedSource]
+
+class EyeTrackerStatusResponse(BaseModel):
+    isConnected: bool
+    deviceInfo: Optional[str] = None
+    error: Optional[str] = None

@@ -2,10 +2,12 @@ from fastapi import APIRouter, HTTPException
 from app.models.schemas import (
     GenerateTextRequest, GenerateTextResponse,
     ProcessGazeRequest, ProcessGazeResponse,
-    VerifySpanRequest, VerifySpanResponse
+    VerifySpanRequest, VerifySpanResponse,
+    EyeTrackerStatusResponse
 )
 from app.services.gemini_service import gemini_service
 from app.services.gaze_processing import gaze_processor
+from app.services.tobii_service import tobii_service
 
 import logging
 
@@ -54,5 +56,12 @@ async def verify_span(request: VerifySpanRequest):
     result = await gemini_service.verify_span(request.spanText, request.context)
     logger.info(f"Verification result: {result.verdict}")
     return result
+
+@router.get("/eye_tracker_status", response_model=EyeTrackerStatusResponse)
+async def eye_tracker_status():
+    """Check if eye tracker is connected and available"""
+    status = tobii_service.get_connection_status()
+    logger.info(f"Eye tracker status: {status}")
+    return EyeTrackerStatusResponse(**status)
 
 

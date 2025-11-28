@@ -65,3 +65,14 @@ export const getConfig = async () => {
     const response = await api.get<AppConfig>('/config');
     return response.data;
 };
+
+export interface EyeTrackerStatusResponse {
+    isConnected: boolean;
+    deviceInfo?: string;
+    error?: string;
+}
+
+export const getEyeTrackerStatus = async () => {
+    const response = await api.get<EyeTrackerStatusResponse>('/eye_tracker_status');
+    return response.data;
+};
