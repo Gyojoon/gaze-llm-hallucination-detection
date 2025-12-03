@@ -1,11 +1,30 @@
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy.orm import Session
+from sqlalchemy import func
+from typing import List
 from app.models.schemas import (
     GenerateTextRequest, GenerateTextResponse,
     VerifySpanRequest, VerifySpanResponse,
-    EyeTrackerStatusResponse
+    EyeTrackerStatusResponse,
+    PreprocessGazeRequest, PreprocessGazeResponse,
+    FixationSchema, QualityMetricsSchema
+)
+from app.models.db_schemas import (
+    SessionCreate, SessionResponse, SessionEndRequest,
+    SessionDataExport, VerificationExport, GazeMetricsExport,
+    UpdateUserFeedbackRequest, BulkGazeEventsRequest, GazeEventIn,
+    QuestionnaireSubmitRequest
 )
 from app.services.gemini_service import gemini_service
 from app.services.tobii_service import tobii_service
+from app.services.preprocessing_service import PreprocessingService
+from app.database.database import get_db
+from app.database.service import db_service
+from app.database.models import (
+    GazeEvent, Verification, GazeMetrics, Session as SessionModel,
+    QuestionnaireResponse as QuestionnaireModel
+)
+from app.config.settings import GEMINI_MODEL_NAME
 
 import logging
 
@@ -24,7 +43,9 @@ async def root():
             "generate_text": "/api/generate_text",
             "verify_span": "/api/verify_span",
             "eye_tracker_status": "/api/eye_tracker_status",
-            "websocket": "/ws/gaze"
+            "websocket": "/ws/gaze",
+            "sessions": "/api/sessions",
+            "session_data": "/api/sessions/{session_id}/data"
         },
         "status": "running"
     }
@@ -35,17 +56,59 @@ async def health_check():
     return {"status": "healthy", "service": "backend"}
 
 @router.post("/generate_text", response_model=GenerateTextResponse)
-async def generate_text(request: GenerateTextRequest):
+async def generate_text(request: GenerateTextRequest, db: Session = Depends(get_db)):
     logger.info(f"Received generate_text request. Prompt length: {len(request.prompt) if request.prompt else 0}")
     text = await gemini_service.generate_text(request.prompt)
     logger.info(f"Generated text length: {len(text)}")
+    
+    # Save text generation to database if we have an active session
+    session_id = tobii_service.get_current_session_id()
+    if session_id:
+        db_service.save_text_generation(
+            db=db,
+            session_id=session_id,
+            prompt=request.prompt or "No prompt provided",
+            generated_text=text,
+            model_name=GEMINI_MODEL_NAME
+        )
+        logger.info(f"Saved text generation to session {session_id}")
+    else:
+        logger.warning("No active session - text generation not saved to database")
+    
     return GenerateTextResponse(text=text)
 
 @router.post("/verify_span", response_model=VerifySpanResponse)
-async def verify_span(request: VerifySpanRequest):
+async def verify_span(request: VerifySpanRequest, db: Session = Depends(get_db)):
     logger.info(f"Verifying span: '{request.spanText}'")
     result = await gemini_service.verify_span(request.spanText, request.context)
     logger.info(f"Verification result: {result.verdict}")
+    
+    # Save verification to database if we have an active session
+    session_id = tobii_service.get_current_session_id()
+    if session_id:
+        # Use provided span_id or generate one
+        span_id = request.spanId
+        if not span_id:
+            import hashlib
+            span_id = hashlib.md5(request.spanText.encode()).hexdigest()[:12]
+        
+        db_service.save_verification(
+            db=db,
+            session_id=session_id,
+            span_id=span_id,
+            span_text=request.spanText,
+            context=request.context,
+            verdict=result.verdict,
+            explanation=result.explanation,
+            search_entry_point=result.searchEntryPoint,
+            sources=[s.model_dump() for s in result.sources],
+            triggered_by=request.triggeredBy or "manual",
+            dwell_time_ms=request.dwellTimeMs
+        )
+        logger.info(f"Saved verification to session {session_id}")
+    else:
+        logger.warning("No active session - verification not saved to database")
+    
     return result
 
 @router.get("/eye_tracker_status", response_model=EyeTrackerStatusResponse)
@@ -55,4 +118,320 @@ async def eye_tracker_status():
     logger.info(f"Eye tracker status: {status}")
     return EyeTrackerStatusResponse(**status)
 
+@router.post("/sessions", response_model=SessionResponse)
+def create_session(
+    request: SessionCreate,
+    db: Session = Depends(get_db)
+):
+    """Create a new user session and return session info."""
+    # Get eye tracker info for session metadata
+    eye_info = tobii_service.get_eye_tracker_info()
+    session = db_service.create_session(
+        db,
+        participant_id=request.participant_id,
+        eye_tracker_model=eye_info.get("model"),
+        eye_tracker_serial=eye_info.get("serial_number"),
+        session_metadata=request.session_metadata
+    )
+    # Set session for Tobii service
+    tobii_service.set_session(session.id)
+    return session
 
+@router.post("/sessions/{session_id}/end")
+def end_session(session_id: int, request: SessionEndRequest, db: Session = Depends(get_db)):
+    """End a user session and flush gaze data."""
+    db_service.end_session(db, session_id, notes=request.notes)
+    tobii_service.set_session(None)
+    return {"message": f"Session {session_id} ended."}
+
+@router.get("/sessions/{session_id}/data", response_model=SessionDataExport)
+def export_session_data(session_id: int, db: Session = Depends(get_db)):
+    """Export all data for a session (gaze, verifications, metrics)."""
+    session = db_service.get_session_by_id(db, session_id)
+    if not session:
+        raise HTTPException(status_code=404, detail="Session not found")
+    verifications = db_service.get_session_verifications(db, session_id)
+    metrics = db_service.get_session_metrics(db, session_id)
+    gaze_events_count = db.query(GazeEvent).filter_by(session_id=session_id).count()
+    return SessionDataExport(
+        session=session,
+        gaze_events_count=gaze_events_count,
+        verifications=[VerificationExport.model_validate(v) for v in verifications],
+        metrics=[GazeMetricsExport.model_validate(m) for m in metrics]
+    )
+
+@router.get("/sessions/{session_id}/text_generations")
+def get_text_generations(session_id: int, db: Session = Depends(get_db)):
+    """Get all text generations for a session."""
+    session = db_service.get_session_by_id(db, session_id)
+    if not session:
+        raise HTTPException(status_code=404, detail="Session not found")
+    
+    from app.database.models import TextGeneration as TextGenerationModel
+    generations = db.query(TextGenerationModel).filter_by(
+        session_id=session_id
+    ).order_by(TextGenerationModel.timestamp).all()
+    
+    return [{
+        "id": g.id,
+        "timestamp": g.timestamp.isoformat(),
+        "prompt": g.prompt,
+        "generated_text": g.generated_text,
+        "model_name": g.model_name,
+        "is_active": g.is_active
+    } for g in generations]
+
+@router.get("/sessions/{session_id}/statistics")
+def get_session_statistics(session_id: int, db: Session = Depends(get_db)):
+    """Get statistical summary for a session."""
+    session = db_service.get_session_by_id(db, session_id)
+    if not session:
+        raise HTTPException(status_code=404, detail="Session not found")
+    
+    # Count various items
+    gaze_count = db.query(GazeEvent).filter_by(session_id=session_id).count()
+    verification_count = db.query(Verification).filter_by(session_id=session_id).count()
+    metrics_count = db.query(GazeMetrics).filter_by(session_id=session_id).count()
+    
+    # Get verdict breakdown
+    verdict_breakdown = db.query(
+        Verification.verdict,
+        func.count(Verification.id)
+    ).filter_by(session_id=session_id).group_by(Verification.verdict).all()
+    
+    # Get average dwell times
+    avg_dwell = db.query(
+        func.avg(GazeMetrics.total_dwell_time_ms)
+    ).filter_by(session_id=session_id).scalar() or 0
+    
+    # Get uncertain spans
+    uncertain_spans = db.query(GazeMetrics).filter(
+        GazeMetrics.session_id == session_id,
+        GazeMetrics.uncertainty_score != None,
+        GazeMetrics.uncertainty_score > 0.5
+    ).count()
+    
+    return {
+        "session_id": session_id,
+        "session_uuid": session.session_id,
+        "start_time": session.start_time.isoformat(),
+        "end_time": session.end_time.isoformat() if session.end_time else None,
+        "gaze_events": gaze_count,
+        "verifications": verification_count,
+        "spans_tracked": metrics_count,
+        "verdict_breakdown": {v: c for v, c in verdict_breakdown},
+        "average_dwell_time_ms": round(avg_dwell, 2),
+        "uncertain_spans": uncertain_spans
+    }
+
+@router.get("/sessions", response_model=List[SessionResponse])
+def list_sessions(db: Session = Depends(get_db)):
+    """List recent sessions (most recent first)."""
+    sessions = db.query(SessionModel).order_by(SessionModel.start_time.desc()).limit(100).all()
+    return sessions
+
+@router.get("/sessions/{session_id}", response_model=SessionResponse)
+def get_session(session_id: int, db: Session = Depends(get_db)):
+    """Get a single session by numeric id."""
+    session = db_service.get_session_by_id(db, session_id)
+    if not session:
+        raise HTTPException(status_code=404, detail="Session not found")
+    return session
+
+@router.get("/sessions/{session_id}/gaze_events", response_model=List[GazeEventIn])
+def get_gaze_events(
+    session_id: int,
+    limit: int = 1000,
+    offset: int = 0,
+    db: Session = Depends(get_db)
+):
+    """Paginated retrieval of raw gaze events for a session."""
+    q = db.query(GazeEvent).filter_by(session_id=session_id).order_by(GazeEvent.timestamp)
+    if offset:
+        q = q.offset(offset)
+    if limit:
+        q = q.limit(limit)
+    events = q.all()
+    # Map DB model to API schema
+    return [
+        GazeEventIn(
+            timestamp=e.timestamp,
+            x=e.x,
+            y=e.y,
+            screen_x=e.screen_x,
+            screen_y=e.screen_y,
+            left_validity=e.left_validity,
+            right_validity=e.right_validity,
+            span_id=e.span_id,
+            span_text=e.span_text,
+        ) for e in events
+    ]
+
+@router.post("/verifications/{verification_id}/feedback")
+def update_verification_feedback(
+    verification_id: int,
+    request: UpdateUserFeedbackRequest,
+    db: Session = Depends(get_db)
+):
+    """Update user feedback for a verification."""
+    verification = db.query(Verification).filter_by(id=verification_id).first()
+    if not verification:
+        raise HTTPException(status_code=404, detail="Verification not found")
+    verification.user_agreed = request.user_agreed
+    verification.user_feedback = request.user_feedback
+    db.commit()
+    return {"message": "Feedback updated."}
+
+@router.post("/sessions/{session_id}/gaze_events")
+def ingest_gaze_events(
+    session_id: int,
+    request: BulkGazeEventsRequest,
+    db: Session = Depends(get_db)
+):
+    """Manually ingest a batch of gaze events for testing or backfill.
+
+    This bypasses the live Tobii stream and writes events directly.
+    """
+    session = db_service.get_session_by_id(db, session_id)
+    if not session:
+        raise HTTPException(status_code=404, detail="Session not found")
+
+    # Transform to dicts expected by bulk saver
+    event_dicts = [
+        {
+            "timestamp": e.timestamp,
+            "x": e.x,
+            "y": e.y,
+            "screen_x": e.screen_x,
+            "screen_y": e.screen_y,
+            "left_validity": e.left_validity,
+            "right_validity": e.right_validity,
+            "span_id": e.span_id,
+            "span_text": e.span_text,
+        }
+        for e in request.events
+    ]
+    saved = db_service.save_gaze_events_bulk(db, session_id, event_dicts)
+    return {"saved": saved}
+
+
+@router.post("/experiment/questionnaire")
+def submit_questionnaire(
+    request: QuestionnaireSubmitRequest,
+    db: Session = Depends(get_db)
+):
+    """Persist questionnaire responses for a trial.
+
+    Creates a record bound to the current or provided session_id.
+    """
+    session = db_service.get_session_by_id(db, request.session_id)
+    if not session:
+        raise HTTPException(status_code=404, detail="Session not found")
+
+    record = QuestionnaireModel(
+        session_id=request.session_id,
+        trial_id=request.trial_id,
+        q1_contains_errors=request.q1_contains_errors,
+        q2_confidence=request.q2_confidence,
+        q3_extent=request.q3_extent,
+        started_at_ms=request.started_at_ms,
+        finished_reading_at_ms=request.finished_reading_at_ms,
+        submitted_at_ms=request.submitted_at_ms,
+    )
+    db.add(record)
+    db.commit()
+    db.refresh(record)
+    return {"id": record.id, "message": "Questionnaire saved"}
+
+
+# Gaze Preprocessing Endpoints
+
+@router.post("/preprocessing/gaze", response_model=PreprocessGazeResponse)
+def preprocess_gaze_data(
+    request: PreprocessGazeRequest,
+    db: Session = Depends(get_db)
+):
+    """
+    Preprocess raw gaze data into fixations and saccades.
+    
+    This endpoint:
+    1. Removes blinks & lost tracking samples
+    2. Converts raw gaze to fixations & saccades (Salvucci-Goldberg algorithm)
+    3. Performs quality checks (rejects trials with >40% missing data)
+    
+    Returns quality metrics, detected fixations and saccades.
+    """
+    logger.info(f"Preprocessing {len(request.gaze_points)} gaze points for session {request.session_id}")
+    
+    preprocessing_service = PreprocessingService(db)
+    
+    try:
+        result = preprocessing_service.preprocess_gaze_data(
+            session_id=request.session_id,
+            gaze_points=request.gaze_points,
+            trial_id=request.trial_id,
+            velocity_threshold=request.velocity_threshold,
+            missing_threshold=request.missing_threshold,
+            save_to_db=request.save_to_db
+        )
+        
+        logger.info(f"Preprocessing complete: {result.message}")
+        return result
+        
+    except ValueError as e:
+        logger.error(f"Preprocessing error: {str(e)}")
+        raise HTTPException(status_code=404, detail=str(e))
+    except Exception as e:
+        logger.error(f"Unexpected error during preprocessing: {str(e)}")
+        raise HTTPException(status_code=500, detail="Internal server error during preprocessing")
+
+
+@router.get("/preprocessing/fixations/{session_id}", response_model=List[FixationSchema])
+def get_session_fixations(
+    session_id: str,
+    start_time: float = None,
+    end_time: float = None,
+    db: Session = Depends(get_db)
+):
+    """
+    Get all fixations for a session, optionally filtered by time range.
+    
+    Args:
+        session_id: Session UUID
+        start_time: Optional start time in microseconds
+        end_time: Optional end time in microseconds
+    
+    Returns:
+        List of detected fixations
+    """
+    logger.info(f"Fetching fixations for session {session_id}")
+    
+    preprocessing_service = PreprocessingService(db)
+    fixations = preprocessing_service.get_fixations_for_session(
+        session_id=session_id,
+        start_time=start_time,
+        end_time=end_time
+    )
+    
+    logger.info(f"Found {len(fixations)} fixations")
+    return fixations
+
+
+@router.get("/preprocessing/quality/{session_id}", response_model=List[QualityMetricsSchema])
+def get_session_quality_metrics(
+    session_id: str,
+    db: Session = Depends(get_db)
+):
+    """
+    Get quality metrics for all preprocessing runs in a session.
+    
+    Returns:
+        List of quality metrics for each trial/preprocessing run
+    """
+    logger.info(f"Fetching quality metrics for session {session_id}")
+    
+    preprocessing_service = PreprocessingService(db)
+    metrics = preprocessing_service.get_quality_metrics_for_session(session_id)
+    
+    logger.info(f"Found {len(metrics)} quality metric records")
+    return metrics

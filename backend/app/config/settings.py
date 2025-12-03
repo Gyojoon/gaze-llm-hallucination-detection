@@ -1,10 +1,16 @@
 import os
+from pathlib import Path
 
 # Gemini Configuration
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
 GEMINI_MODEL_NAME = "gemini-2.5-flash"
 VERIFICATION_SOURCE_COUNT = 3
 VERIFICATION_DWELL_TIME_MS = 2000
+
+# Database Configuration
+DATABASE_DIR = Path(__file__).parent.parent.parent / "data"
+DATABASE_DIR.mkdir(exist_ok=True)
+DATABASE_URL = os.getenv("DATABASE_URL", f"sqlite:///{DATABASE_DIR}/gaze_data.db")
 
 # Mocking the LLM Response: using a hardcoded text instead of actual LLM call
 MOCK_LLM_RESPONSE = False

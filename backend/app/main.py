@@ -21,6 +21,7 @@ sys.path.append(str(vendor_path))
 
 from app.api import endpoints
 from app.services.tobii_service import tobii_service
+from app.database.database import database
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -28,6 +29,8 @@ async def lifespan(app: FastAPI):
     logger.info("=" * 60)
     logger.info("GAZE-BASED LLM HALLUCINATION DETECTION - STARTING UP")
     logger.info("=" * 60)
+    logger.info("Initializing database...")
+    database.initialize()
     logger.info("Initializing Tobii service...")
     tobii_service.initialize()
     logger.info("Application startup complete")
@@ -35,6 +38,8 @@ async def lifespan(app: FastAPI):
     yield
     # Shutdown
     logger.info("Application shutting down...")
+    database.close()
+    tobii_service.shutdown()
 
 app = FastAPI(title="Gaze-Based LLM Hallucination Detection", lifespan=lifespan)
 

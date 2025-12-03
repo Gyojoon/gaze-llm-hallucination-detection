@@ -1,10 +1,18 @@
 import React from 'react'
 import ReactDOM from 'react-dom/client'
-import App from './App'
+import AppVerification from './AppVerification'
+import AppExperiment from './AppExperiment'
 import './index.css'
+
+// Switch between apps using environment variable
+// Default: AppExperiment (trial-based experiment UI)
+// Set VITE_APP_MODE=verification to use original verification UI
+console.log('VITE_APP_MODE:', import.meta.env.VITE_APP_MODE)
+const AppComponent = import.meta.env.VITE_APP_MODE === 'verification' ? AppVerification : AppExperiment
+console.log('Using component:', import.meta.env.VITE_APP_MODE === 'verification' ? 'AppVerification' : 'AppExperiment')
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
     <React.StrictMode>
-        <App />
+        <AppComponent />
     </React.StrictMode>,
 )

@@ -18,6 +18,9 @@ class TobiiService:
         self._queues: set[asyncio.Queue] = set()
         self._loop: Optional[asyncio.AbstractEventLoop] = None
         self._lock = asyncio.Lock()
+        self.current_session_id: Optional[int] = None  # For database logging
+        self.gaze_buffer: list[Dict[str, Any]] = []  # Buffer for batch inserts
+        self.buffer_size = 100  # Save to DB every N events
 
     def _find_eye_tracker(self) -> Optional[Any]:
         """Find and return the first available eye tracker."""
@@ -71,9 +74,64 @@ class TobiiService:
             "deviceInfo": f"{eye_tracker.model} ({eye_tracker.address})",
             "error": None
         }
+    
+    def set_session(self, session_id: Optional[int]):
+        """Set the current session ID for database logging.
+        
+        Args:
+            session_id: Database session ID to associate gaze events with
+        """
+        self.current_session_id = session_id
+        self.gaze_buffer.clear()
+        logger.info(f"Tobii service session set to: {session_id}")
+    
+    def get_current_session_id(self) -> Optional[int]:
+        """Get the current session ID.
+        
+        Returns:
+            Current session ID or None if no active session
+        """
+        return self.current_session_id
+    
+    def get_eye_tracker_info(self) -> Dict[str, Optional[str]]:
+        """Get eye tracker model and serial information.
+        
+        Returns:
+            Dictionary with model and serial_number keys
+        """
+        if self.eye_tracker:
+            return {
+                "model": self.eye_tracker.model,
+                "serial_number": self.eye_tracker.serial_number
+            }
+        return {"model": None, "serial_number": None}
+    
+    def flush_gaze_buffer(self):
+        """Flush gaze buffer to database if enabled."""
+        if not self.gaze_buffer or not self.current_session_id:
+            return
+        
+        try:
+            from app.database.database import database
+            from app.database.service import db_service
+            
+            with database.session_scope() as db:
+                db_service.save_gaze_events_bulk(
+                    db,
+                    self.current_session_id,
+                    self.gaze_buffer
+                )
+            logger.debug(f"Flushed {len(self.gaze_buffer)} gaze events to database")
+            self.gaze_buffer.clear()
+        except Exception as e:
+            logger.error(f"Error flushing gaze buffer to database: {e}")
+            self.gaze_buffer.clear()  # Clear to prevent memory buildup
 
     def shutdown(self):
         """Cleans up resources."""
+        # Flush any remaining gaze data
+        self.flush_gaze_buffer()
+        
         if self.eye_tracker:
             try:
                 self.eye_tracker.unsubscribe_from(tr.EYETRACKER_GAZE_DATA, self.gaze_data_callback)
@@ -83,7 +141,12 @@ class TobiiService:
         logger.info("Tobii service shut down.")
 
     def _process_gaze_data(self, gaze_data) -> Optional[Dict[str, Any]]:
-        """Extracts and validates gaze data."""
+        """Extracts and validates gaze data, including validity flags.
+
+        Returns normalized coordinates (0..1), microsecond timestamp,
+        per-eye validity flags when available, and attaches the raw payload
+        for optional downstream analysis.
+        """
         try:
             left_eye = gaze_data.get('left_gaze_point_on_display_area', (float('nan'), float('nan')))
             right_eye = gaze_data.get('right_gaze_point_on_display_area', (float('nan'), float('nan')))
@@ -108,11 +171,21 @@ class TobiiService:
                 x, y = rx, ry
                 valid = True
                 
+            # Per-eye validity flags (best-effort; Tobii returns 0/1 or bool)
+            lv_raw = gaze_data.get('left_gaze_point_validity')
+            rv_raw = gaze_data.get('right_gaze_point_validity')
+            left_valid = bool(lv_raw == 1 or lv_raw is True)
+            right_valid = bool(rv_raw == 1 or rv_raw is True)
+
             if valid:
                 return {
                     "x": x,
                     "y": y,
-                    "timestamp": gaze_data.get('system_time_stamp', time.time() * 1000000)
+                    "timestamp": gaze_data.get('system_time_stamp', time.time() * 1000000),
+                    "left_validity": left_valid if (lv_raw is not None) else None,
+                    "right_validity": right_valid if (rv_raw is not None) else None,
+                    # Attach raw data for offline analysis; can be large, so keep as-is
+                    "raw_data": gaze_data
                 }
         except Exception as e:
             logger.warning(f"Error processing gaze data: {e}")
@@ -123,6 +196,14 @@ class TobiiService:
         """Callback for Tobii SDK. Runs in a separate thread."""
         data = self._process_gaze_data(gaze_data)
         if data and self._loop:
+            # Buffer for database if session is active
+            if self.current_session_id:
+                self.gaze_buffer.append(data)
+                if len(self.gaze_buffer) >= self.buffer_size:
+                    # Schedule flush on event loop
+                    self._loop.call_soon_threadsafe(self.flush_gaze_buffer)
+            
+            # Stream to WebSocket clients
             try:
                 if self._loop.is_running():
                     for q in list(self._queues):

@@ -5,7 +5,15 @@
 
 ## What is This App?
 
-Innovative web application that uses eye-tracking technology combined with AI-powered fact-checking to automatically verify claims in text as you read them. Simply look at a sentence for 2 seconds, and the app will automatically verify the claim using Google's Gemini AI with real-time web search.
+An innovative web application that uses eye-tracking technology combined with AI-powered fact-checking to automatically verify claims in text as you read them. Simply look at a sentence for 2 seconds, and the app will automatically verify the claim using Google's Gemini AI with real-time web search.
+
+**Key Features:**
+- 🎯 **Real-time Eye Tracking**: Integration with Tobii Pro eye trackers (120Hz gaze data)
+- 🔍 **Automatic Fact Verification**: AI-powered verification using Google Gemini with search grounding
+- ⚡ **Live Connection Validation**: Verifies eye tracker hardware before starting tracking sessions
+- 📊 **Visual Feedback**: Color-coded text highlighting based on verification results
+- 🌐 **Source Citations**: Displays retrieved sources with relevance scores
+- 💡 **Smart Dwell Detection**: Triggers verification after 2 seconds of focused reading
 
 ## Objectives
 
@@ -16,11 +24,35 @@ Innovative web application that uses eye-tracking technology combined with AI-po
 
 ## Data Flow
 
-1.  **Text Generation**: User requests text; Backend calls Gemini to generate a paragraph.
-2.  **Gaze Tracking**: Tobii Pro Fusion captures gaze coordinates (120Hz); Backend streams data to Frontend via WebSocket.
-3.  **Mapping & Heuristics**: Frontend maps gaze to text spans. If a user dwells on a span (>2s) or re-reads it, it triggers verification.
-4.  **Verification**: Backend sends the span + context to Gemini with Google Search enabled.
-5.  **Feedback**: Gemini returns a hallucination score and sources. Frontend updates the sentence color (Green = Confirmed, Red = Disputed).
+1.  **Text Generation**: User selects a topic and clicks "Generate Text"; Backend calls Gemini AI to generate a paragraph on the selected topic.
+2.  **Eye Tracker Validation**: When user clicks "Start Tracking", the system checks if a Tobii eye tracker is physically connected.
+3.  **Gaze Tracking**: Tobii Pro Fusion (or compatible device) captures gaze coordinates at 120Hz; Backend streams data to Frontend via WebSocket (`/ws/gaze`).
+4.  **Coordinate Mapping**: Frontend converts screen coordinates to viewport coordinates and maps gaze to specific text spans.
+5.  **Dwell Detection**: If a user dwells on a span for >2 seconds (configurable), it triggers automatic verification.
+6.  **Verification**: Backend sends the span text + full context to Gemini with Google Search grounding enabled.
+7.  **Results Display**: Gemini returns verdict (Supported/Contradicted/Unclear), explanation, and retrieved sources. Frontend updates the UI with color-coded highlighting and displays source citations in the sidebar.
+
+## Architecture
+
+### Backend (FastAPI + Python 3.10)
+- **FastAPI Server**: REST API and WebSocket endpoints
+- **Tobii Service**: Eye tracker integration and gaze data streaming
+- **Gemini Service**: Text generation and fact verification with search grounding
+- **Configuration**: Environment-based settings (API keys, dwell times, etc.)
+
+### Frontend (React + TypeScript + Vite)
+- **React Components**: Modular UI with TextDisplay, EvidencePanel, Header, and GazeCursor
+- **WebSocket Client**: Real-time gaze data streaming
+- **State Management**: React hooks for tracking state, verification results, and UI updates
+- **Styling**: Tailwind CSS for modern, responsive design
+
+### API Endpoints
+- `GET /api/health` - Health check
+- `POST /api/generate_text` - Generate text from Gemini
+- `POST /api/verify_span` - Verify a text span with sources
+- `GET /api/eye_tracker_status` - Check eye tracker connection status
+- `GET /api/config` - Get frontend configuration
+- `WebSocket /ws/gaze` - Real-time gaze data stream
 
 ## Project Timeline
 
@@ -39,6 +71,13 @@ Innovative web application that uses eye-tracking technology combined with AI-po
 
 The backend is a Python FastAPI service that handles eye tracking and Gemini integration.
 
+**Requirements:**
+- Python 3.10 (required for Tobii Pro SDK compatibility)
+- Tobii Pro eye tracker (optional - system will validate connection)
+- Google Gemini API key
+
+**Setup Steps:**
+
 1.  Navigate to the backend directory:
     ```bash
     cd backend
@@ -46,34 +85,55 @@ The backend is a Python FastAPI service that handles eye tracking and Gemini int
 
 2.  Create a virtual environment and activate it:
     
-    **Python 3.10 is required** for the Tobii Pro SDK to work.
-
     ```bash
+    # Windows (PowerShell)
+    python -m venv venv
+    .\venv\Scripts\Activate.ps1
+    
+    # macOS/Linux
     python3.10 -m venv venv
     source venv/bin/activate
     ```
 
 3.  Install dependencies:
-    > **Note:** The Tobii Pro SDK (`tobii_research`) is included in the dependencies and will be installed automatically.
     ```bash
     pip install -e .
     ```
+    > **Note:** The Tobii Pro SDK (`tobii_research`) is included in the dependencies and will be installed automatically.
 
-4.  Set up your environment variables.
-    Create a `.env` file in `backend/` and add your API key:
+4.  Set up environment variables:
+    
+    Copy the example environment file and add your API key:
     ```bash
-    GEMINI_API_KEY="your_api_key_here"
+    cp .env.example .env
+    # Edit .env and replace 'your_gemini_api_key_here' with your actual key
     ```
+    
+    Get your API key from [Google AI Studio](https://aistudio.google.com/app/apikey).
+    
+    ⚠️ **Important**: Never commit the `.env` file to version control. It's already in `.gitignore`.
 
 5.  Run the server:
     ```bash
-    python3.10 app/main.py
+    python app/main.py
     ```
-    The server will start at `http://0.0.0.0:8002`.
+    The server will start at `http://localhost:8002`.
+
+**Configuration Options** (in `backend/app/config/settings.py`):
+- `GEMINI_MODEL_NAME`: AI model to use (default: `gemini-2.5-flash`)
+- `VERIFICATION_DWELL_TIME_MS`: Dwell time before verification (default: `2000` ms)
+- `VERIFICATION_SOURCE_COUNT`: Number of sources to retrieve (default: `3`)
+- `MOCK_LLM_RESPONSE`: Use sample text instead of API calls (default: `False`)
 
 ### 2. Frontend
 
-The frontend is a React + Vite application.
+The frontend is a React + TypeScript application built with Vite.
+
+**Requirements:**
+- Node.js (v16 or higher)
+- npm or yarn
+
+**Setup Steps:**
 
 1.  Navigate to the frontend directory:
     ```bash
@@ -91,13 +151,59 @@ The frontend is a React + Vite application.
     ```
     The app will be available at `http://localhost:5173`.
 
+**Available Scripts:**
+- `npm run dev` - Start development server
+- `npm run build` - Build for production
+- `npm run lint` - Run ESLint
+- `npm run preview` - Preview production build
+
+**Technology Stack:**
+- React 18 with TypeScript
+- Vite for fast development and building
+- Tailwind CSS for styling
+- Axios for HTTP requests
+- Lucide React for icons
+- WebSocket for real-time gaze data
+
 ## Usage Guide
 
 1.  **Open the App**: Go to `http://localhost:5173` in your browser.
-2.  **Generate Text**: Click the "Generate Text" button. The system will call Gemini to generate a sample paragraph.
-3.  **Start Tracking**:
-    *   If you have a Tobii Pro Fusion connected, ensure it's plugged in via USB.
-    *   Click "Start Tracking".
+
+2.  **Select a Topic**: Choose from predefined topics in the dropdown menu:
+    - Science and Technology
+    - Health and Wellness
+    - Social and Community Issues
+    - History and Culture
+    - Personal Development and Relationships
+
+3.  **Generate Text**: Click the "Generate Text" button. The system will call Gemini AI to generate a sample paragraph on the selected topic.
+
+4.  **Start Eye Tracking**:
+    - Click the "Start Tracking" button.
+    - **With Eye Tracker**: If you have a Tobii Pro eye tracker connected via USB, the system will validate the connection and show "Eye Tracker Connected" (green badge).
+    - **Without Eye Tracker**: If no eye tracker is detected, you'll see an alert message and a warning badge will appear.
+    - The system performs real-time validation to ensure hardware is properly connected.
+
+5.  **Read and Verify**:
+    - Look at any sentence for 2 seconds to trigger automatic verification.
+    - The gaze cursor will follow your eye movements (when tracking is active).
+    - After the dwell time threshold, the system will:
+      - Send the sentence to Gemini for fact-checking
+      - Search the web for supporting or contradicting sources
+      - Update the UI with verification results
+
+6.  **View Results**:
+    - **Text Highlighting**:
+      - 🟢 **Green**: Statement is supported by sources
+      - 🔴 **Red**: Statement is contradicted or disputed
+      - ⚪ **Grey/Blue**: Not yet verified or unclear
+    - **Evidence Sidebar**: Click on any verified span to see:
+      - Verdict (Supported/Contradicted/Unclear)
+      - AI explanation
+      - Retrieved sources with titles, URLs, and relevance scores
+      - Search entry point used by AI
+
+7.  **Stop Tracking**: Click "Stop Tracking" to end the gaze tracking session.
  
 4.  **Read the Text**:
     *   Looking at a sentence for 2 seconds triggers verification.
@@ -110,11 +216,274 @@ The frontend is a React + Vite application.
 
 ## Project Structure
 
--   `backend/`: FastAPI server
-    -   `app/services/tobii_service.py`: Handles Tobii SDK interaction.
-    -   `app/services/gemini_service.py`: Handles LLM generation and verification.
--   `frontend/`: React application
-    -   `src/components/`: UI components (TextDisplay, EvidencePanel).
-    -   `src/lib/gazeClient.ts`: WebSocket client for gaze data.
+```
+gaze-llm-hallucination-detection/
+├── backend/                          # FastAPI Python backend
+│   ├── app/
+│   │   ├── main.py                   # Application entry point & WebSocket
+│   │   ├── api/
+│   │   │   └── endpoints.py          # REST API endpoints
+│   │   ├── config/
+│   │   │   ├── settings.py           # Configuration constants
+│   │   │   └── logging_config.py     # Logging setup
+│   │   ├── models/
+│   │   │   └── schemas.py            # Pydantic data models
+│   │   └── services/
+│   │       ├── tobii_service.py      # Tobii SDK integration & gaze streaming
+│   │       ├── gemini_service.py     # Gemini API integration
+│   │       └── gaze_processing.py    # Gaze data processing utilities
+│   ├── pyproject.toml                # Python dependencies
+│   ├── requirements.txt              # Alternative dependency format
+│   └── .env                          # Environment variables (create this)
+│
+├── frontend/                         # React TypeScript frontend
+│   ├── src/
+│   │   ├── main.tsx                  # React entry point
+│   │   ├── App.tsx                   # Main application component
+│   │   ├── components/
+│   │   │   ├── Header.tsx            # Top navigation & controls
+│   │   │   ├── TextDisplay.tsx       # Main text area with span highlighting
+│   │   │   ├── EvidencePanel.tsx     # Sidebar for verification results
+│   │   │   └── GazeCursor.tsx        # Visual gaze cursor overlay
+│   │   ├── api/
+│   │   │   └── client.ts             # API client & TypeScript interfaces
+│   │   └── lib/
+│   │       ├── gazeClient.ts         # WebSocket gaze data client
+│   │       └── utils.ts              # Utility functions
+│   ├── public/
+│   │   └── tum_logo.png              # TUM logo
+│   ├── package.json                  # Node.js dependencies
+│   ├── vite.config.ts                # Vite configuration
+│   ├── tailwind.config.js            # Tailwind CSS configuration
+│   └── tsconfig.json                 # TypeScript configuration
+│
+└── README.md                         # This file
+```
+
+### Key Files & Their Roles
+
+**Backend:**
+- `main.py`: Server initialization, CORS, WebSocket endpoint for gaze streaming
+- `endpoints.py`: REST API routes (health, generate, verify, eye tracker status)
+- `tobii_service.py`: Eye tracker initialization, connection validation, gaze data streaming
+- `gemini_service.py`: Text generation and fact verification with Google Search
+- `schemas.py`: Data models for requests/responses
+
+**Frontend:**
+- `App.tsx`: Main app logic, state management, gaze-to-span mapping
+- `Header.tsx`: UI controls, topic selection, tracking toggle, connection status
+- `TextDisplay.tsx`: Renders text with interactive spans, handles gaze intersection
+- `EvidencePanel.tsx`: Shows verification results and sources
+- `gazeClient.ts`: WebSocket connection for real-time gaze data
+
+## Features
+
+### ✅ Implemented
+- ✨ **Eye Tracker Connection Validation**: Real-time hardware detection before starting tracking
+- 🎯 **Gaze Tracking**: 120Hz data stream via WebSocket from Tobii Pro eye trackers
+- 🧠 **AI Text Generation**: Topic-based paragraph generation using Gemini 2.5 Flash
+- 🔍 **Automatic Fact Verification**: Dwell-time triggered verification with Google Search grounding
+- 📊 **Visual Feedback**: Color-coded span highlighting based on verification results
+- 📚 **Source Citations**: Retrieved web sources with relevance scores
+- 🎨 **Modern UI**: Responsive design with Tailwind CSS
+- 🔌 **Real-time Communication**: WebSocket for low-latency gaze data streaming
+- ⚙️ **Configurable Settings**: Adjustable dwell time and verification parameters
+- **🔬 Gaze Data Preprocessing** (NEW):
+  - Remove blinks & lost tracking samples
+  - Convert raw gaze to fixations & saccades (Salvucci-Goldberg I-VT algorithm)
+  - Quality checks: exclude trials with >40% missing data or poor calibration
+  - API endpoints for preprocessing and retrieving fixations
+  - Comprehensive documentation and examples
+
+### 🚧 Potential Enhancements
+- **Regression detection** (re-reading patterns) - experimental code available in `gaze_processing.py`
+- **Uncertainty scoring** based on gaze behavior patterns
+- Uncertainty heatmaps over text
+- Multi-user support
+- Session recording and replay
+- Advanced gaze metrics (fixation clusters, saccades)
+- Custom topic input
+- Multi-language support
+
+## Gaze Data Preprocessing
+
+The system now includes a comprehensive preprocessing pipeline for eye-tracking data:
+
+### Quick Start
+```bash
+# Run database migration
+cd backend
+python scripts/migrate_add_preprocessing_tables.py
+
+# Test preprocessing with example
+python scripts/example_preprocessing.py
+```
+
+### API Usage
+```bash
+# Preprocess gaze data
+curl -X POST http://localhost:8002/api/preprocessing/gaze \
+  -H "Content-Type: application/json" \
+  -d '{
+    "session_id": "your-session-uuid",
+    "gaze_points": [...],
+    "velocity_threshold": 30.0,
+    "missing_threshold": 0.4,
+    "save_to_db": true
+  }'
+
+# Get fixations for a session
+curl http://localhost:8002/api/preprocessing/fixations/{session_id}
+
+# Get quality metrics
+curl http://localhost:8002/api/preprocessing/quality/{session_id}
+```
+
+### Documentation
+- **Quick Start**: `backend/docs/PREPROCESSING_QUICKSTART.md`
+- **Full Documentation**: `backend/docs/gaze_preprocessing.md`
+- **Implementation Details**: `backend/docs/PREPROCESSING_IMPLEMENTATION.md`
+
+
+## Troubleshooting
+
+### Backend Issues
+
+**"No eye trackers found" warning on startup:**
+- This is normal if you don't have a Tobii eye tracker connected
+- The app will still run but won't stream gaze data
+- Connect a Tobii Pro device via USB and restart the backend
+
+**"Tobii SDK not loaded" error:**
+- Ensure Python 3.10 is being used (required for tobii_research)
+- Reinstall dependencies: `pip install -e .`
+- Check that `tobii-research` is in your installed packages: `pip list | grep tobii`
+
+**Gemini API errors:**
+- Verify your API key is correct in `.env`
+- Check your API quota at [Google AI Studio](https://aistudio.google.com/)
+- Ensure the key has permissions for Gemini and Search Grounding
+
+**WebSocket connection refused:**
+- Ensure backend is running on port 8002
+- Check firewall settings
+- Verify CORS configuration in `main.py`
+
+### Frontend Issues
+
+**"Failed to check eye tracker status" error:**
+- Backend might not be running - start it first
+- Check backend URL in Vite proxy configuration (`vite.config.ts`)
+- Verify network connectivity to `localhost:8002`
+
+**Gaze cursor not appearing:**
+- Eye tracker must be connected and validated
+- Click "Start Tracking" button
+- Check browser console for WebSocket errors
+
+**Text not verifying on dwell:**
+- Ensure tracking is active (green status badge)
+- Wait full 2 seconds on a single sentence
+- Check browser console for API errors
+- Verify Gemini API key is configured
+
+**UI not responsive:**
+- Clear browser cache
+- Check for JavaScript errors in console
+- Try a different browser (Chrome/Edge recommended)
+
+### Testing Without Eye Tracker
+
+You can still test the verification features without hardware:
+
+1. **Manual Verification**: Click on any sentence span to manually trigger verification
+2. **Mock Mode**: Set `MOCK_LLM_RESPONSE = True` in `backend/app/config/settings.py` to use sample text without API calls
+3. **Check API Status**: Visit `http://localhost:8002/api/eye_tracker_status` to see connection status
+
+## Development Tips
+
+### Backend Development
+```bash
+# Run with auto-reload
+cd backend
+python app/main.py  # uvicorn reload is enabled by default
+
+# View logs
+# Logs are configured in app/config/logging_config.py
+
+# Test API endpoints
+curl http://localhost:8002/api/health
+curl http://localhost:8002/api/eye_tracker_status
+```
+
+### Frontend Development
+```bash
+# Run dev server
+cd frontend
+npm run dev
+
+# Type checking
+npm run build  # Runs TypeScript compiler
+
+# Linting
+npm run lint
+```
+
+### API Testing
+```bash
+# Health check
+curl http://localhost:8002/api/health
+
+# Check eye tracker
+curl http://localhost:8002/api/eye_tracker_status
+
+# Generate text
+curl -X POST http://localhost:8002/api/generate_text \
+  -H "Content-Type: application/json" \
+  -d '{"prompt": "Science and Technology"}'
+```
+
+## Contributing
+
+When contributing to this project:
+
+1. Ensure Python 3.10 is used for backend development
+2. Follow TypeScript best practices for frontend
+3. Test with and without eye tracker hardware
+4. Update this README if adding new features
+5. Maintain backward compatibility with existing API endpoints
+
+## Security & Privacy
+
+### API Keys
+- **Never commit `.env` files** containing API keys to version control
+- Use `.env.example` as a template and create your own `.env` file locally
+- Rotate API keys regularly and revoke unused keys
+- Keep API keys secure and never share them publicly
+
+### Eye Tracking Data
+- Gaze data contains sensitive biometric information
+- Ensure GDPR compliance when collecting user data
+- Obtain informed consent from participants
+- Store data securely and anonymize when possible
+- Delete data according to data retention policies
+
+### Environment Configuration
+- Backend `.env` file should contain only `GEMINI_API_KEY`
+- Frontend `.env.local` files are for local development only
+- Use environment-specific configurations for production deployments
+
+## License
+
+This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+
+Developed as part of research at TUM (Technical University of Munich).
+
+## Acknowledgments
+
+- **TUM (Technical University of Munich)** for project support and research facilities
+- **Tobii Pro** for eye tracking SDK and hardware
+- **Google** for Gemini AI API and Search Grounding capabilities
+- **Open Source Community** - React, FastAPI, TypeScript, and all dependencies
 
 
