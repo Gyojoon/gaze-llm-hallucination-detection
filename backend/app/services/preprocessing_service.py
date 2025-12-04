@@ -4,9 +4,10 @@ Service layer for gaze data preprocessing.
 Handles conversion between database models and preprocessing algorithms.
 """
 
-from typing import List, Dict, Optional
+from typing import List, Dict, Optional, Any
 from sqlalchemy.orm import Session
 from datetime import datetime
+import numpy as np
 
 from app.services.gaze_preprocessing import (
     GazePreprocessor, 
@@ -16,6 +17,25 @@ from app.services.gaze_preprocessing import (
 )
 from app.database import models
 from app.models import schemas
+
+
+def convert_numpy_types(obj: Any) -> Any:
+    """Convert numpy types to native Python types for database storage.
+    
+    SQLAlchemy/psycopg2 can't serialize numpy types properly, so we convert
+    numpy scalars to Python native types (int, float, etc.).
+    """
+    if isinstance(obj, np.integer):
+        return int(obj)
+    elif isinstance(obj, np.floating):
+        return float(obj)
+    elif isinstance(obj, np.ndarray):
+        return obj.tolist()
+    elif isinstance(obj, dict):
+        return {k: convert_numpy_types(v) for k, v in obj.items()}
+    elif isinstance(obj, (list, tuple)):
+        return type(obj)(convert_numpy_types(item) for item in obj)
+    return obj
 
 
 class PreprocessingService:
@@ -320,6 +340,16 @@ class PreprocessingService:
         Returns:
             DoneReadingResponse with trial-level gaze data
         """
+        import logging as py_logging
+        logger = py_logging.getLogger(__name__)
+        
+        logger.info(f"Processing {len(gaze_points)} gaze points for trial {trial_id}")
+        if gaze_points:
+            first_point = gaze_points[0]
+            logger.info(f"First point: x={first_point.x}, y={first_point.y}, timestamp={first_point.timestamp}")
+            last_point = gaze_points[-1]
+            logger.info(f"Last point: x={last_point.x}, y={last_point.y}, timestamp={last_point.timestamp}")
+        
         # Convert gaze points to preprocessing format
         raw_points = [
             RawGazePoint(
@@ -337,7 +367,9 @@ class PreprocessingService:
         # Configure and run preprocessor
         self.preprocessor.velocity_threshold = velocity_threshold
         self.preprocessor.missing_threshold = missing_threshold
+        logger.info(f"Running preprocessor with velocity_threshold={velocity_threshold}, missing_threshold={missing_threshold}")
         result = self.preprocessor.process_trial(raw_points)
+        logger.info(f"Preprocessing result: is_valid={result['quality_metrics'].is_valid}, reason={result['quality_metrics'].rejection_reason}")
         
         # Calculate trial-level statistics
         reading_duration_ms = reading_end_time_ms - reading_start_time_ms
@@ -351,30 +383,46 @@ class PreprocessingService:
         
         # Aggregate span metrics from fixations
         span_metrics = self._aggregate_span_metrics_from_fixations(fixations)
+        span_metrics = convert_numpy_types(span_metrics)  # Convert numpy types
         
         # Create trial gaze data record
         trial_gaze_record = models.TrialGazeData(
             session_id=session_id,
             trial_id=trial_id,
-            reading_start_time=reading_start_time_ms * 1000,  # convert to microseconds
-            reading_end_time=reading_end_time_ms * 1000,
-            reading_duration_ms=reading_duration_ms,
+            reading_start_time=convert_numpy_types(reading_start_time_ms * 1000),  # convert to microseconds
+            reading_end_time=convert_numpy_types(reading_end_time_ms * 1000),
+            reading_duration_ms=convert_numpy_types(reading_duration_ms),
             raw_gaze_count=len(gaze_points),
             fixation_count=len(fixations),
             saccade_count=len(saccades),
-            total_samples=result['quality_metrics'].total_samples,
-            valid_samples=result['quality_metrics'].valid_samples,
-            missing_percentage=result['quality_metrics'].missing_percentage,
+            total_samples=convert_numpy_types(result['quality_metrics'].total_samples),
+            valid_samples=convert_numpy_types(result['quality_metrics'].valid_samples),
+            missing_percentage=convert_numpy_types(result['quality_metrics'].missing_percentage),
             is_valid=result['quality_metrics'].is_valid,
             rejection_reason=result['quality_metrics'].rejection_reason,
-            mean_fixation_duration_ms=mean_fixation_duration_ms,
-            total_fixation_time_ms=total_fixation_time_ms,
+            mean_fixation_duration_ms=convert_numpy_types(mean_fixation_duration_ms),
+            total_fixation_time_ms=convert_numpy_types(total_fixation_time_ms),
             span_metrics=span_metrics
         )
         
         # Save to database
         self.db.add(trial_gaze_record)
         self.db.flush()  # Flush to get the ID without committing
+        
+        # Save quality metrics
+        quality_record = models.TrialQualityMetrics(
+            session_id=session_id,
+            trial_id=trial_id,
+            total_samples=result['quality_metrics'].total_samples,
+            valid_samples=result['quality_metrics'].valid_samples,
+            missing_percentage=result['quality_metrics'].missing_percentage,
+            mean_calibration_error=result['quality_metrics'].mean_calibration_error,
+            is_valid=result['quality_metrics'].is_valid,
+            rejection_reason=result['quality_metrics'].rejection_reason,
+            fixation_count=len(fixations),
+            saccade_count=len(saccades)
+        )
+        self.db.add(quality_record)
         
         # Save detailed fixations/saccades for this trial
         self._save_trial_fixations_and_saccades(session_id, trial_id, fixations, saccades)
@@ -448,15 +496,15 @@ class PreprocessingService:
         for fix in fixations:
             fixation_record = models.Fixation(
                 session_id=session_id,
-                start_time=fix.start_time,
-                end_time=fix.end_time,
-                duration=fix.duration,
-                x=fix.x,
-                y=fix.y,
-                screen_x=fix.screen_x,
-                screen_y=fix.screen_y,
-                point_count=fix.point_count,
-                dispersion=fix.dispersion,
+                start_time=convert_numpy_types(fix.start_time),
+                end_time=convert_numpy_types(fix.end_time),
+                duration=convert_numpy_types(fix.duration),
+                x=convert_numpy_types(fix.x),
+                y=convert_numpy_types(fix.y),
+                screen_x=convert_numpy_types(fix.screen_x),
+                screen_y=convert_numpy_types(fix.screen_y),
+                point_count=convert_numpy_types(fix.point_count),
+                dispersion=convert_numpy_types(fix.dispersion),
                 span_id=getattr(fix, 'span_id', None)
             )
             self.db.add(fixation_record)
@@ -465,15 +513,15 @@ class PreprocessingService:
         for sac in saccades:
             saccade_record = models.Saccade(
                 session_id=session_id,
-                start_time=sac.start_time,
-                end_time=sac.end_time,
-                duration=sac.duration,
-                start_x=sac.start_x,
-                start_y=sac.start_y,
-                end_x=sac.end_x,
-                end_y=sac.end_y,
-                amplitude=sac.amplitude,
-                velocity=sac.velocity
+                start_time=convert_numpy_types(sac.start_time),
+                end_time=convert_numpy_types(sac.end_time),
+                duration=convert_numpy_types(sac.duration),
+                start_x=convert_numpy_types(sac.start_x),
+                start_y=convert_numpy_types(sac.start_y),
+                end_x=convert_numpy_types(sac.end_x),
+                end_y=convert_numpy_types(sac.end_y),
+                amplitude=convert_numpy_types(sac.amplitude),
+                velocity=convert_numpy_types(sac.velocity)
             )
             self.db.add(saccade_record)
     

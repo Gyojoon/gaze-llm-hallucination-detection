@@ -1,9 +1,26 @@
 import time
 import asyncio
 import logging
+import json
+import math
 from typing import AsyncGenerator, Dict, Any, Optional
 
 logger = logging.getLogger(__name__)
+
+def sanitize_for_json(obj: Any) -> Any:
+    """Recursively sanitize an object to be JSON-serializable.
+    
+    Converts NaN and Inf to null, which is valid JSON.
+    """
+    if isinstance(obj, float):
+        if math.isnan(obj) or math.isinf(obj):
+            return None
+        return obj
+    elif isinstance(obj, dict):
+        return {k: sanitize_for_json(v) for k, v in obj.items()}
+    elif isinstance(obj, (list, tuple)):
+        return [sanitize_for_json(item) for item in obj]
+    return obj
 
 try:
     import tobii_research as tr
@@ -184,8 +201,8 @@ class TobiiService:
                     "timestamp": gaze_data.get('system_time_stamp', time.time() * 1000000),
                     "left_validity": left_valid if (lv_raw is not None) else None,
                     "right_validity": right_valid if (rv_raw is not None) else None,
-                    # Attach raw data for offline analysis; can be large, so keep as-is
-                    "raw_data": gaze_data
+                    # Attach raw data for offline analysis; sanitize NaN/Inf values for JSON storage
+                    "raw_data": sanitize_for_json(gaze_data)
                 }
         except Exception as e:
             logger.warning(f"Error processing gaze data: {e}")
