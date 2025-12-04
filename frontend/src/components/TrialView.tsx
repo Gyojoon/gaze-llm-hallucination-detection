@@ -134,34 +134,36 @@ export const TrialView: React.FC = () => {
       </div>
 
       <div className="space-y-6">
-        <div className="bg-white border rounded-xl shadow-sm">
-          <div className="px-5 pt-4">
-            <div className="text-gray-700 text-sm mb-1">User</div>
-            <div className="px-4 py-3 rounded-lg bg-gray-100 text-gray-900">{current.userQuestion}</div>
-          </div>
+        {!readingDone && (
+          <div className="bg-white border rounded-xl shadow-sm">
+            <div className="px-5 pt-4">
+              <div className="text-gray-700 text-sm mb-1">User</div>
+              <div className="px-4 py-3 rounded-lg bg-gray-100 text-gray-900">{current.userQuestion}</div>
+            </div>
 
-          <div className="px-5 pb-4 mt-4">
-            <div className="text-gray-700 text-sm mb-1">Assistant</div>
-            <div className="relative">
-              <div className="px-4 py-3 rounded-lg bg-blue-50 border border-blue-100 text-gray-900">
-                {formatTextToParagraphs(typing.visible)}
+            <div className="px-5 pb-4 mt-4">
+              <div className="text-gray-700 text-sm mb-1">Assistant</div>
+              <div className="relative">
+                <div className="px-4 py-3 rounded-lg bg-blue-50 border border-blue-100 text-gray-900">
+                  {formatTextToParagraphs(typing.visible)}
+                </div>
+                {!typing.isDone && (
+                  <div className="absolute left-4 bottom-3 w-3 h-5 bg-blue-500 animate-pulse rounded-sm" />
+                )}
               </div>
-              {!typing.isDone && (
-                <div className="absolute left-4 bottom-3 w-3 h-5 bg-blue-500 animate-pulse rounded-sm" />
-              )}
-            </div>
 
-            <div className="mt-4">
-              <button
-                onClick={handleDoneReading}
-                disabled={!canProceed || doneReadingLoading}
-                className="px-4 py-2 rounded-md bg-blue-600 text-white disabled:bg-gray-300 disabled:text-gray-600"
-              >
-                {doneReadingLoading ? 'Processing…' : (typing.isDone ? 'Done reading' : 'Answer is loading…')}
-              </button>
+              <div className="mt-4">
+                <button
+                  onClick={handleDoneReading}
+                  disabled={!canProceed || doneReadingLoading}
+                  className="px-4 py-2 rounded-md bg-blue-600 text-white disabled:bg-gray-300 disabled:text-gray-600"
+                >
+                  {doneReadingLoading ? 'Processing…' : (typing.isDone ? 'Done reading' : 'Answer is loading…')}
+                </button>
+              </div>
             </div>
           </div>
-        </div>
+        )}
 
         {readingDone && typing.startedAt && (
           <Questionnaire
