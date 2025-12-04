@@ -1,7 +1,8 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { useMockGaze } from '../hooks/useMockGaze';
 import { useGazeWebSocket } from '../hooks/useGazeWebSocket';
 import { experimentConfig } from '../config';
+import { recordGazePoint } from '../api/experiment';
 
 interface Props {
   enabled: boolean;
@@ -11,6 +12,16 @@ interface Props {
 export const GazeOverlay: React.FC<Props> = ({ enabled }) => {
   const useReal = enabled && !!experimentConfig.gaze.websocketUrl && !experimentConfig.gaze.useMock;
   const gaze = useReal ? useGazeWebSocket(enabled) : useMockGaze(enabled);
+
+  // Record gaze points to buffer when enabled
+  useEffect(() => {
+    if (enabled && gaze) {
+      // Convert viewport pixels to normalized 0-1 coordinates
+      const xNorm = gaze.x / window.innerWidth;
+      const yNorm = gaze.y / window.innerHeight;
+      recordGazePoint(xNorm, yNorm, gaze.t);
+    }
+  }, [enabled, gaze]);
 
   return (
     <div className="pointer-events-none fixed inset-0 z-50">
@@ -23,3 +34,4 @@ export const GazeOverlay: React.FC<Props> = ({ enabled }) => {
     </div>
   );
 };
+

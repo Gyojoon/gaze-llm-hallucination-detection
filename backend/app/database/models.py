@@ -305,3 +305,99 @@ class TrialQualityMetrics(Base):
     __table_args__ = (
         Index('idx_quality_session_trial', 'session_id', 'trial_id'),
     )
+
+
+class TrialGazeData(Base):
+    """
+    Stores preprocessed gaze data for a single trial (reading period only).
+    
+    Collected when user clicks "Done Reading" button.
+    Contains fixations, saccades, and quality metrics for just the reading phase.
+    """
+    __tablename__ = "trial_gaze_data"
+
+    id = Column(Integer, primary_key=True, index=True)
+    session_id = Column(Integer, ForeignKey("sessions.id", ondelete="CASCADE"), nullable=False, index=True)
+    trial_id = Column(String(100), nullable=False, index=True)
+    
+    # Timing
+    reading_start_time = Column(Float, nullable=False)  # microseconds since epoch
+    reading_end_time = Column(Float, nullable=False)  # microseconds since epoch
+    reading_duration_ms = Column(Float, nullable=False)
+    
+    # Raw gaze data for this trial (stored as JSON for flexibility)
+    raw_gaze_count = Column(Integer, nullable=False, default=0)
+    
+    # Preprocessed fixations/saccades
+    fixation_count = Column(Integer, nullable=False, default=0)
+    saccade_count = Column(Integer, nullable=False, default=0)
+    
+    # Quality metrics
+    total_samples = Column(Integer, nullable=False)
+    valid_samples = Column(Integer, nullable=False)
+    missing_percentage = Column(Float, nullable=False)
+    is_valid = Column(Boolean, nullable=False, index=True)
+    rejection_reason = Column(String(200))
+    
+    # Fixation statistics
+    mean_fixation_duration_ms = Column(Float)
+    total_fixation_time_ms = Column(Float)
+    
+    # Aggregated span metrics (JSON for flexibility)
+    span_metrics = Column(JSON)  # {span_id: {dwell_time, fixation_count, entry_count}}
+    
+    # Timestamp
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    
+    # Relationship
+    session = relationship("Session", backref="trial_gaze_data")
+    
+    __table_args__ = (
+        Index('idx_trial_gaze_session_trial', 'session_id', 'trial_id'),
+        Index('idx_trial_gaze_valid', 'session_id', 'is_valid'),
+    )
+
+
+class UserGazeData(Base):
+    """
+    Stores aggregated gaze data at user/session level across all trials.
+    
+    Built up incrementally as trials are completed.
+    Aggregates preprocessed gaze data from reading periods across all trials in a session.
+    """
+    __tablename__ = "user_gaze_data"
+
+    id = Column(Integer, primary_key=True, index=True)
+    session_id = Column(Integer, ForeignKey("sessions.id", ondelete="CASCADE"), nullable=False, index=True, unique=True)
+    
+    # Aggregation info
+    total_trials_completed = Column(Integer, nullable=False, default=0)
+    valid_trials = Column(Integer, nullable=False, default=0)
+    total_reading_time_ms = Column(Float, nullable=False, default=0.0)
+    
+    # Aggregated fixation/saccade statistics
+    total_fixation_count = Column(Integer, nullable=False, default=0)
+    total_saccade_count = Column(Integer, nullable=False, default=0)
+    mean_fixation_duration_ms = Column(Float)
+    overall_fixation_time_ms = Column(Float, nullable=False, default=0.0)
+    
+    # Overall quality metrics
+    overall_missing_percentage = Column(Float, nullable=False, default=0.0)
+    average_missing_percentage = Column(Float)
+    
+    # Aggregated span metrics across all trials (JSON)
+    aggregated_span_metrics = Column(JSON)  # {span_id: {total_dwell_time, total_fixations, total_entries}}
+    
+    # User-level gaze statistics
+    mean_fixation_amplitude = Column(Float)  # average saccade amplitude in degrees
+    mean_saccade_velocity = Column(Float)  # average saccade velocity in deg/s
+    
+    # Last update
+    updated_at = Column(DateTime, default=datetime.utcnow, nullable=False, onupdate=datetime.utcnow)
+    
+    # Relationship
+    session = relationship("Session", backref="user_gaze_data", uselist=False)
+    
+    __table_args__ = (
+        Index('idx_user_gaze_session', 'session_id'),
+    )

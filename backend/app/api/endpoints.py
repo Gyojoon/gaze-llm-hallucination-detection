@@ -7,7 +7,9 @@ from app.models.schemas import (
     VerifySpanRequest, VerifySpanResponse,
     EyeTrackerStatusResponse,
     PreprocessGazeRequest, PreprocessGazeResponse,
-    FixationSchema, QualityMetricsSchema
+    FixationSchema, QualityMetricsSchema,
+    DoneReadingRequest, DoneReadingResponse,
+    UserGazeExportSchema
 )
 from app.models.db_schemas import (
     SessionCreate, SessionResponse, SessionEndRequest,
@@ -434,4 +436,159 @@ def get_session_quality_metrics(
     metrics = preprocessing_service.get_quality_metrics_for_session(session_id)
     
     logger.info(f"Found {len(metrics)} quality metric records")
+    return metrics
+
+
+# ========== Option B: "Done Reading" Data Collection Endpoints ==========
+
+@router.post("/experiment/done_reading", response_model=DoneReadingResponse)
+def done_reading(
+    request: DoneReadingRequest,
+    db: Session = Depends(get_db)
+):
+    """
+    Process gaze data when user clicks "Done Reading" button.
+    
+    Option B Implementation:
+    - Collects eye-tracking data from READING PERIOD ONLY
+    - Excludes data from questionnaire period
+    - Stores trial-level data
+    - Updates user-level aggregation
+    
+    Args:
+        request: DoneReadingRequest with:
+            - session_id: Database session ID
+            - trial_id: Trial identifier (e.g., "L1-Q1-hallucinated")
+            - reading_start_time_ms: When text appeared
+            - reading_end_time_ms: When user clicked "Done Reading"
+            - raw_gaze_points: Gaze points during reading period
+    
+    Returns:
+        DoneReadingResponse with trial-level gaze metrics
+    """
+    logger.info(f"Processing 'Done Reading' for trial {request.trial_id} in session {request.session_id}")
+    logger.info(f"Reading period: {request.reading_start_time_ms}ms - {request.reading_end_time_ms}ms ({request.reading_end_time_ms - request.reading_start_time_ms}ms duration)")
+    logger.info(f"Gaze points received: {len(request.raw_gaze_points)}")
+    
+    # Verify session exists
+    session = db_service.get_session_by_id(db, request.session_id)
+    if not session:
+        logger.error(f"Session {request.session_id} not found")
+        raise HTTPException(status_code=404, detail="Session not found")
+    
+    try:
+        preprocessing_service = PreprocessingService(db)
+        
+        # Process trial gaze data
+        response = preprocessing_service.process_trial_gaze_data(
+            session_id=request.session_id,
+            trial_id=request.trial_id,
+            reading_start_time_ms=request.reading_start_time_ms,
+            reading_end_time_ms=request.reading_end_time_ms,
+            gaze_points=request.raw_gaze_points,
+            velocity_threshold=100.0,  # I-VT threshold
+            missing_threshold=0.4  # 40% missing data threshold
+        )
+        
+        logger.info(f"Trial {request.trial_id} processed: {response.trial_gaze_data.fixation_count} fixations, quality_valid={response.trial_quality_valid}")
+        
+        return response
+        
+    except ValueError as e:
+        logger.error(f"Validation error processing trial {request.trial_id}: {str(e)}")
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        logger.error(f"Error processing trial {request.trial_id}: {str(e)}", exc_info=True)
+        raise HTTPException(status_code=500, detail="Error processing trial gaze data")
+
+
+@router.get("/experiment/user_gaze_export/{session_id}", response_model=UserGazeExportSchema)
+def export_user_gaze_data(
+    session_id: int,
+    db: Session = Depends(get_db)
+):
+    """
+    Export aggregated user-level gaze data across all trials.
+    
+    Option B Implementation:
+    - Aggregates gaze data from all completed trials
+    - Provides user-level summary statistics
+    - Includes trial-by-trial summaries
+    
+    Args:
+        session_id: Database session ID
+    
+    Returns:
+        UserGazeExportSchema with:
+            - Aggregated user-level gaze metrics
+            - Per-trial summaries
+    """
+    logger.info(f"Exporting user gaze data for session {session_id}")
+    
+    # Verify session exists
+    session = db_service.get_session_by_id(db, session_id)
+    if not session:
+        logger.error(f"Session {session_id} not found")
+        raise HTTPException(status_code=404, detail="Session not found")
+    
+    try:
+        preprocessing_service = PreprocessingService(db)
+        
+        # Get complete export
+        export_data = preprocessing_service.get_user_gaze_export(session_id)
+        
+        logger.info(f"User gaze export for session {session_id}: {export_data.user_gaze_data.total_trials_completed} trials")
+        
+        return export_data
+        
+    except Exception as e:
+        logger.error(f"Error exporting user gaze data for session {session_id}: {str(e)}", exc_info=True)
+        raise HTTPException(status_code=500, detail="Error exporting user gaze data")
+
+
+@router.get("/experiment/user_gaze_stats/{session_id}")
+def get_user_gaze_stats(
+    session_id: int,
+    db: Session = Depends(get_db)
+):
+    """
+    Get current user-level gaze statistics (lightweight endpoint).
+    
+    Option B Implementation:
+    - Returns aggregated statistics without detailed trial data
+    - Useful for real-time progress tracking
+    
+    Args:
+        session_id: Database session ID
+    
+    Returns:
+        Quick summary of user-level gaze metrics
+    """
+    logger.info(f"Fetching user gaze stats for session {session_id}")
+    
+    # Verify session exists
+    session = db_service.get_session_by_id(db, session_id)
+    if not session:
+        raise HTTPException(status_code=404, detail="Session not found")
+    
+    try:
+        preprocessing_service = PreprocessingService(db)
+        
+        # Aggregate and return user data
+        user_data = preprocessing_service.aggregate_user_gaze_data(session_id)
+        
+        return {
+            "session_id": session_id,
+            "total_trials_completed": user_data.total_trials_completed,
+            "valid_trials": user_data.valid_trials,
+            "total_reading_time_ms": user_data.total_reading_time_ms,
+            "total_fixation_count": user_data.total_fixation_count,
+            "mean_fixation_duration_ms": user_data.mean_fixation_duration_ms,
+            "overall_missing_percentage": user_data.overall_missing_percentage
+        }
+        
+    except Exception as e:
+        logger.error(f"Error getting user gaze stats for session {session_id}: {str(e)}", exc_info=True)
+        raise HTTPException(status_code=500, detail="Error fetching user gaze stats")
+
     return metrics

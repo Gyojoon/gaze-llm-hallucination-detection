@@ -3,9 +3,13 @@ import { trials24 } from '../data/trials';
 import { useTypingAnswer } from '../hooks/useTypingAnswer';
 import { Questionnaire } from './Questionnaire';
 import { GazeOverlay } from './GazeOverlay';
-import { experimentConfig } from '../config';
 import { QuestionnaireResponse } from '../types';
-import { submitQuestionnaire } from '../api/experiment';
+import { 
+  submitQuestionnaire, 
+  submitDoneReading, 
+  startGazeBuffering, 
+  getAndClearGazeBuffer
+} from '../api/experiment';
 import { orderForParticipant } from '../lib/latinSquare';
 import { createSession } from '../api/session';
 
@@ -25,6 +29,7 @@ export const TrialView: React.FC = () => {
   const [participantId] = useState<string>('PILOT-DEV');
   const [order, setOrder] = useState<number[]>([]);
   const [index, setIndex] = useState<number>(0);
+  const [doneReadingLoading, setDoneReadingLoading] = useState(false);
 
   useEffect(() => {
     setOrder(orderForParticipant(participantId, trials24.length));
@@ -47,8 +52,59 @@ export const TrialView: React.FC = () => {
     })();
   }, []);
 
-  const handleDoneReading = () => {
-    setReadingDone(true);
+  // Start gaze buffering when text starts appearing (typing starts)
+  useEffect(() => {
+    if (typing.startedAt && !readingDone) {
+      startGazeBuffering();
+    }
+  }, [typing.startedAt, readingDone]);
+
+  /**
+   * Option B: Handle "Done Reading" button click
+   * 
+   * 1. Capture end time (finishedReadingAt)
+   * 2. Get buffered gaze points from reading phase
+   * 3. Send to backend for preprocessing
+   * 4. Store trial-level data
+   * 5. Update user-level aggregation
+   */
+  const handleDoneReading = async () => {
+    if (!sessionId) {
+      setSubmitError('No session ID');
+      return;
+    }
+
+    setDoneReadingLoading(true);
+    setSubmitError(null);
+
+    try {
+      // Get gaze points collected during reading
+      const gazePoints = getAndClearGazeBuffer();
+      const finishedReadingAt = Date.now();
+
+      console.log(`[Trial ${current.id}] Done reading at ${finishedReadingAt}`);
+      console.log(`  - Started at: ${typing.startedAt}`);
+      console.log(`  - Reading duration: ${finishedReadingAt - (typing.startedAt ?? 0)}ms`);
+      console.log(`  - Gaze points collected: ${gazePoints.length}`);
+
+      // Submit done reading event
+      const response = await submitDoneReading(
+        sessionId,
+        current.id,
+        typing.startedAt ?? 0,
+        finishedReadingAt,
+        gazePoints
+      );
+
+      console.log('Done reading response:', response);
+
+      setReadingDone(true);
+    } catch (e: any) {
+      setSubmitError(e?.message ?? 'Failed to process done reading');
+      console.error('Error in handleDoneReading:', e);
+    } finally {
+      setDoneReadingLoading(false);
+    }
   };
 
   const handleSubmitQuestionnaire = async (resp: QuestionnaireResponse) => {
@@ -58,23 +114,22 @@ export const TrialView: React.FC = () => {
       await submitQuestionnaire(sessionId, resp);
       setSubmitted(true);
       console.log('Questionnaire submitted', resp);
-    } catch (e: any) {
-      setSubmitError(e?.message ?? 'Failed to submit');
-    }
-      setSubmitted(true);
-      console.log('Questionnaire submitted', resp);
+      
       // advance to next trial
       setTimeout(() => {
         setReadingDone(false);
         setSubmitted(false);
         setIndex(i => Math.min(i + 1, (order.length || trials24.length) - 1));
       }, 600);
+    } catch (e: any) {
+      setSubmitError(e?.message ?? 'Failed to submit');
+    }
   };
 
   return (
     <div className="max-w-3xl mx-auto px-6 py-8">
       <div className="flex items-center justify-between mb-4">
-        <ItemProgress index={Math.min(index + 1, experimentConfig.totalTrials)} total={experimentConfig.totalTrials} />
+        <ItemProgress index={Math.min(index + 1, 24)} total={24} />
         <span className="text-xs text-gray-500">Session {sessionId ?? '…'}</span>
       </div>
 
@@ -99,10 +154,10 @@ export const TrialView: React.FC = () => {
             <div className="mt-4">
               <button
                 onClick={handleDoneReading}
-                disabled={!canProceed}
+                disabled={!canProceed || doneReadingLoading}
                 className="px-4 py-2 rounded-md bg-blue-600 text-white disabled:bg-gray-300 disabled:text-gray-600"
               >
-                {typing.isDone ? 'Done reading' : 'Answer is loading…'}
+                {doneReadingLoading ? 'Processing…' : (typing.isDone ? 'Done reading' : 'Answer is loading…')}
               </button>
             </div>
           </div>

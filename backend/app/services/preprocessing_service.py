@@ -289,3 +289,364 @@ class PreprocessingService:
             )
             for m in metrics
         ]
+    
+    # ========== Option B: "Done Reading" Data Collection Methods ==========
+    
+    def process_trial_gaze_data(
+        self,
+        session_id: int,
+        trial_id: str,
+        reading_start_time_ms: float,
+        reading_end_time_ms: float,
+        gaze_points: List[schemas.RawGazePointSchema],
+        velocity_threshold: float = 100.0,
+        missing_threshold: float = 0.4
+    ) -> schemas.DoneReadingResponse:
+        """
+        Process gaze data for a single trial's reading period.
+        
+        Called when user clicks "Done Reading" button.
+        Preprocesses only the reading-period gaze data (excludes questionnaire period).
+        
+        Args:
+            session_id: Database session ID
+            trial_id: Trial identifier (e.g., "L1-Q1-hallucinated")
+            reading_start_time_ms: Start of reading period (milliseconds)
+            reading_end_time_ms: End of reading period (when "Done Reading" clicked)
+            gaze_points: Raw gaze points from reading period
+            velocity_threshold: I-VT threshold for fixation detection
+            missing_threshold: Maximum acceptable missing data %
+        
+        Returns:
+            DoneReadingResponse with trial-level gaze data
+        """
+        # Convert gaze points to preprocessing format
+        raw_points = [
+            RawGazePoint(
+                timestamp=p.timestamp,
+                x=p.x,
+                y=p.y,
+                left_validity=p.left_validity,
+                right_validity=p.right_validity,
+                screen_x=p.screen_x,
+                screen_y=p.screen_y
+            )
+            for p in gaze_points
+        ]
+        
+        # Configure and run preprocessor
+        self.preprocessor.velocity_threshold = velocity_threshold
+        self.preprocessor.missing_threshold = missing_threshold
+        result = self.preprocessor.process_trial(raw_points)
+        
+        # Calculate trial-level statistics
+        reading_duration_ms = reading_end_time_ms - reading_start_time_ms
+        fixations = result['fixations']
+        saccades = result['saccades']
+        
+        total_fixation_time_ms = sum(f.duration for f in fixations)
+        mean_fixation_duration_ms = (
+            total_fixation_time_ms / len(fixations) if fixations else 0.0
+        )
+        
+        # Aggregate span metrics from fixations
+        span_metrics = self._aggregate_span_metrics_from_fixations(fixations)
+        
+        # Create trial gaze data record
+        trial_gaze_record = models.TrialGazeData(
+            session_id=session_id,
+            trial_id=trial_id,
+            reading_start_time=reading_start_time_ms * 1000,  # convert to microseconds
+            reading_end_time=reading_end_time_ms * 1000,
+            reading_duration_ms=reading_duration_ms,
+            raw_gaze_count=len(gaze_points),
+            fixation_count=len(fixations),
+            saccade_count=len(saccades),
+            total_samples=result['quality_metrics'].total_samples,
+            valid_samples=result['quality_metrics'].valid_samples,
+            missing_percentage=result['quality_metrics'].missing_percentage,
+            is_valid=result['quality_metrics'].is_valid,
+            rejection_reason=result['quality_metrics'].rejection_reason,
+            mean_fixation_duration_ms=mean_fixation_duration_ms,
+            total_fixation_time_ms=total_fixation_time_ms,
+            span_metrics=span_metrics
+        )
+        
+        # Save to database
+        self.db.add(trial_gaze_record)
+        self.db.flush()  # Flush to get the ID without committing
+        
+        # Save detailed fixations/saccades for this trial
+        self._save_trial_fixations_and_saccades(session_id, trial_id, fixations, saccades)
+        
+        self.db.commit()
+        
+        # Create response schema
+        trial_data_schema = schemas.TrialGazeDataSchema(
+            id=trial_gaze_record.id,
+            session_id=session_id,
+            trial_id=trial_id,
+            reading_duration_ms=reading_duration_ms,
+            fixation_count=len(fixations),
+            saccade_count=len(saccades),
+            total_samples=result['quality_metrics'].total_samples,
+            valid_samples=result['quality_metrics'].valid_samples,
+            missing_percentage=result['quality_metrics'].missing_percentage,
+            is_valid=result['quality_metrics'].is_valid,
+            mean_fixation_duration_ms=mean_fixation_duration_ms,
+            total_fixation_time_ms=total_fixation_time_ms,
+            span_metrics=span_metrics
+        )
+        
+        return schemas.DoneReadingResponse(
+            trial_gaze_data=trial_data_schema,
+            trial_quality_valid=result['quality_metrics'].is_valid,
+            message=f"Trial {trial_id} processed: {len(fixations)} fixations, {len(saccades)} saccades"
+        )
+    
+    def _aggregate_span_metrics_from_fixations(self, fixations: List[PreprocessFixation]) -> Dict:
+        """
+        Aggregate fixation data by span_id.
+        
+        For each span, tracks:
+        - Total dwell time (sum of fixation durations)
+        - Fixation count
+        - Entry count (number of separate fixation clusters)
+        """
+        span_metrics = {}
+        
+        for fixation in fixations:
+            span_id = fixation.span_id if hasattr(fixation, 'span_id') else None
+            if not span_id:
+                continue
+            
+            if span_id not in span_metrics:
+                span_metrics[span_id] = {
+                    'dwell_time_ms': 0.0,
+                    'fixation_count': 0,
+                    'entry_count': 0,
+                    'mean_x': 0.0,
+                    'mean_y': 0.0
+                }
+            
+            span_metrics[span_id]['dwell_time_ms'] += fixation.duration
+            span_metrics[span_id]['fixation_count'] += 1
+            span_metrics[span_id]['mean_x'] = fixation.x
+            span_metrics[span_id]['mean_y'] = fixation.y
+        
+        return span_metrics
+    
+    def _save_trial_fixations_and_saccades(
+        self,
+        session_id: int,
+        trial_id: str,
+        fixations: List[PreprocessFixation],
+        saccades: List[PreprocessSaccade]
+    ):
+        """Save fixations and saccades with trial reference."""
+        # Save fixations
+        for fix in fixations:
+            fixation_record = models.Fixation(
+                session_id=session_id,
+                start_time=fix.start_time,
+                end_time=fix.end_time,
+                duration=fix.duration,
+                x=fix.x,
+                y=fix.y,
+                screen_x=fix.screen_x,
+                screen_y=fix.screen_y,
+                point_count=fix.point_count,
+                dispersion=fix.dispersion,
+                span_id=getattr(fix, 'span_id', None)
+            )
+            self.db.add(fixation_record)
+        
+        # Save saccades
+        for sac in saccades:
+            saccade_record = models.Saccade(
+                session_id=session_id,
+                start_time=sac.start_time,
+                end_time=sac.end_time,
+                duration=sac.duration,
+                start_x=sac.start_x,
+                start_y=sac.start_y,
+                end_x=sac.end_x,
+                end_y=sac.end_y,
+                amplitude=sac.amplitude,
+                velocity=sac.velocity
+            )
+            self.db.add(saccade_record)
+    
+    def aggregate_user_gaze_data(self, session_id: int) -> schemas.UserGazeDataSchema:
+        """
+        Aggregate gaze data across all trials in a session (user level).
+        
+        Called after each trial or when exporting user-level data.
+        Computes aggregate statistics from all completed trials.
+        
+        Args:
+            session_id: Database session ID
+        
+        Returns:
+            UserGazeDataSchema with aggregated metrics
+        """
+        # Get all trial gaze data for this session
+        trial_data = self.db.query(models.TrialGazeData).filter(
+            models.TrialGazeData.session_id == session_id,
+            models.TrialGazeData.is_valid == True
+        ).all()
+        
+        if not trial_data:
+            # Return empty/default aggregate if no valid trials
+            return schemas.UserGazeDataSchema(
+                session_id=session_id,
+                total_trials_completed=0,
+                valid_trials=0,
+                total_reading_time_ms=0.0,
+                total_fixation_count=0,
+                total_saccade_count=0,
+                overall_fixation_time_ms=0.0,
+                overall_missing_percentage=0.0
+            )
+        
+        # Aggregate metrics
+        total_trials = self.db.query(models.TrialGazeData).filter(
+            models.TrialGazeData.session_id == session_id
+        ).count()
+        
+        valid_trials = len(trial_data)
+        total_reading_time = sum(t.reading_duration_ms for t in trial_data)
+        total_fixations = sum(t.fixation_count for t in trial_data)
+        total_saccades = sum(t.saccade_count for t in trial_data)
+        total_fixation_time = sum(t.total_fixation_time_ms or 0 for t in trial_data)
+        
+        mean_fixation_duration = (
+            total_fixation_time / total_fixations if total_fixations > 0 else 0.0
+        )
+        
+        # Average missing percentage across valid trials
+        avg_missing = (
+            sum(t.missing_percentage for t in trial_data) / valid_trials 
+            if valid_trials > 0 else 0.0
+        )
+        
+        # Aggregate span metrics across all trials
+        aggregated_spans = self._aggregate_spans_across_trials(trial_data)
+        
+        # Get saccade statistics for velocity/amplitude
+        mean_velocity, mean_amplitude = self._compute_saccade_stats(session_id)
+        
+        # Create or update user gaze data record
+        user_gaze = self.db.query(models.UserGazeData).filter(
+            models.UserGazeData.session_id == session_id
+        ).first()
+        
+        if not user_gaze:
+            user_gaze = models.UserGazeData(session_id=session_id)
+            self.db.add(user_gaze)
+        
+        # Update aggregated values
+        user_gaze.total_trials_completed = total_trials
+        user_gaze.valid_trials = valid_trials
+        user_gaze.total_reading_time_ms = total_reading_time
+        user_gaze.total_fixation_count = total_fixations
+        user_gaze.total_saccade_count = total_saccades
+        user_gaze.mean_fixation_duration_ms = mean_fixation_duration
+        user_gaze.overall_fixation_time_ms = total_fixation_time
+        user_gaze.overall_missing_percentage = avg_missing
+        user_gaze.aggregated_span_metrics = aggregated_spans
+        user_gaze.mean_saccade_velocity = mean_velocity
+        user_gaze.mean_fixation_amplitude = mean_amplitude
+        
+        self.db.commit()
+        
+        return schemas.UserGazeDataSchema(
+            session_id=session_id,
+            total_trials_completed=total_trials,
+            valid_trials=valid_trials,
+            total_reading_time_ms=total_reading_time,
+            total_fixation_count=total_fixations,
+            total_saccade_count=total_saccades,
+            mean_fixation_duration_ms=mean_fixation_duration,
+            overall_fixation_time_ms=total_fixation_time,
+            overall_missing_percentage=avg_missing,
+            aggregated_span_metrics=aggregated_spans
+        )
+    
+    def _aggregate_spans_across_trials(self, trial_data: List[models.TrialGazeData]) -> Dict:
+        """Aggregate span metrics from all trials."""
+        aggregated = {}
+        
+        for trial in trial_data:
+            if not trial.span_metrics:
+                continue
+            
+            for span_id, metrics in trial.span_metrics.items():
+                if span_id not in aggregated:
+                    aggregated[span_id] = {
+                        'total_dwell_time_ms': 0.0,
+                        'total_fixations': 0,
+                        'trial_count': 0
+                    }
+                
+                aggregated[span_id]['total_dwell_time_ms'] += metrics.get('dwell_time_ms', 0.0)
+                aggregated[span_id]['total_fixations'] += metrics.get('fixation_count', 0)
+                aggregated[span_id]['trial_count'] += 1
+        
+        return aggregated
+    
+    def _compute_saccade_stats(self, session_id: int) -> tuple:
+        """Compute mean saccade velocity and amplitude for session."""
+        saccades = self.db.query(models.Saccade).filter(
+            models.Saccade.session_id == session_id
+        ).all()
+        
+        if not saccades:
+            return None, None
+        
+        mean_velocity = sum(s.velocity for s in saccades) / len(saccades) if saccades else None
+        mean_amplitude = sum(s.amplitude for s in saccades) / len(saccades) if saccades else None
+        
+        return mean_velocity, mean_amplitude
+    
+    def get_user_gaze_export(self, session_id: int) -> schemas.UserGazeExportSchema:
+        """
+        Export complete user-level gaze data including trial summaries.
+        
+        Args:
+            session_id: Database session ID
+        
+        Returns:
+            UserGazeExportSchema with aggregated data and trial summaries
+        """
+        # Get aggregated user data (triggers update if needed)
+        user_data = self.aggregate_user_gaze_data(session_id)
+        
+        # Get all trial data summaries
+        trials = self.db.query(models.TrialGazeData).filter(
+            models.TrialGazeData.session_id == session_id
+        ).order_by(models.TrialGazeData.created_at).all()
+        
+        trial_summaries = [
+            schemas.TrialGazeDataSchema(
+                id=t.id,
+                session_id=t.session_id,
+                trial_id=t.trial_id,
+                reading_duration_ms=t.reading_duration_ms,
+                fixation_count=t.fixation_count,
+                saccade_count=t.saccade_count,
+                total_samples=t.total_samples,
+                valid_samples=t.valid_samples,
+                missing_percentage=t.missing_percentage,
+                is_valid=t.is_valid,
+                mean_fixation_duration_ms=t.mean_fixation_duration_ms,
+                total_fixation_time_ms=t.total_fixation_time_ms,
+                span_metrics=t.span_metrics
+            )
+            for t in trials
+        ]
+        
+        return schemas.UserGazeExportSchema(
+            user_gaze_data=user_data,
+            trial_data_summary=trial_summaries
+        )

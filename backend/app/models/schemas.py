@@ -122,3 +122,63 @@ class PreprocessGazeResponse(BaseModel):
     saccades: List[SaccadeSchema]
     is_valid: bool
     message: Optional[str] = None
+
+
+# Option B: "Done Reading" Data Collection Schemas
+
+class DoneReadingRequest(BaseModel):
+    """
+    Request sent when user clicks "Done Reading" button.
+    
+    Triggers preprocessing of gaze data from the reading period only (before questionnaire).
+    """
+    session_id: int
+    trial_id: str
+    reading_start_time_ms: float  # milliseconds since trial start
+    reading_end_time_ms: float    # milliseconds since trial start (when "Done Reading" clicked)
+    raw_gaze_points: List[RawGazePointSchema]  # gaze points collected during reading period
+
+
+class TrialGazeDataSchema(BaseModel):
+    """Schema for trial-level gaze data storage."""
+    id: Optional[int] = None
+    session_id: int
+    trial_id: str
+    reading_duration_ms: float
+    fixation_count: int
+    saccade_count: int
+    total_samples: int
+    valid_samples: int
+    missing_percentage: float
+    is_valid: bool
+    mean_fixation_duration_ms: Optional[float] = None
+    total_fixation_time_ms: Optional[float] = None
+    span_metrics: Optional[dict] = None  # {span_id: {dwell_time, fixation_count, entry_count}}
+
+
+class DoneReadingResponse(BaseModel):
+    """Response from done reading endpoint."""
+    trial_gaze_data: TrialGazeDataSchema
+    trial_quality_valid: bool
+    message: str
+
+
+class UserGazeDataSchema(BaseModel):
+    """Schema for user-level aggregated gaze data."""
+    session_id: int
+    total_trials_completed: int
+    valid_trials: int
+    total_reading_time_ms: float
+    total_fixation_count: int
+    total_saccade_count: int
+    mean_fixation_duration_ms: Optional[float] = None
+    overall_fixation_time_ms: float
+    overall_missing_percentage: float
+    aggregated_span_metrics: Optional[dict] = None
+
+
+class UserGazeExportSchema(BaseModel):
+    """Schema for exporting user-level gaze data."""
+    user_gaze_data: UserGazeDataSchema
+    trial_data_summary: List[TrialGazeDataSchema]
+
