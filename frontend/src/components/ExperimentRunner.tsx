@@ -3,6 +3,7 @@ import { useTypingAnswer } from '../hooks/useTypingAnswer';
 import { Questionnaire } from './Questionnaire';
 import { QuestionnaireResponse } from '../types';
 import { TrialItem } from '../types.experiment';
+import { GazeOverlay } from './GazeOverlay';
 import { 
   submitQuestionnaire, 
   submitDoneReading, 
@@ -34,16 +35,25 @@ export const ExperimentRunner: React.FC<Props> = ({ sessionId, trials, onComplet
   const [waitingForResponse, setWaitingForResponse] = useState(false);
   const [showQuestionnaire, setShowQuestionnaire] = useState(false);
   const [questionnaireStartTime, setQuestionnaireStartTime] = useState<number | null>(null);
+  const [isGazeTrackingActive, setIsGazeTrackingActive] = useState(false);
 
   const current = trials[index];
   const typing = useTypingAnswer(current?.aiAnswer ?? '');
 
-  // Start gaze buffering when typing starts
+  // Start gaze buffering when typing starts and enable gaze overlay
   useEffect(() => {
     if (typing.startedAt) {
       startGazeBuffering();
+      setIsGazeTrackingActive(true);
     }
   }, [typing.startedAt]);
+
+  // Stop gaze tracking when questionnaire appears
+  useEffect(() => {
+    if (showQuestionnaire) {
+      setIsGazeTrackingActive(false);
+    }
+  }, [showQuestionnaire]);
 
   const handleQuestionClick = () => {
     if (waitingForResponse || isThinking || showQuestionnaire || !current) return;
@@ -144,6 +154,9 @@ export const ExperimentRunner: React.FC<Props> = ({ sessionId, trials, onComplet
 
   return (
     <div className="h-screen flex flex-col max-w-4xl mx-auto px-4 py-4 overflow-hidden">
+      {/* Gaze overlay - always active to collect gaze data when tracking */}
+      <GazeOverlay enabled={isGazeTrackingActive} />
+      
       {/* Header */}
       <div className="flex items-center justify-between mb-4 shrink-0">
         <h1 className="text-xl font-bold text-gray-800">Research Experiment</h1>
