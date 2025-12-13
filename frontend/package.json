@@ -6,7 +6,9 @@
     "scripts": {
         "dev": "vite",
         "dev:verification": "cross-env VITE_APP_MODE=verification vite",
+        "dev:project": "cross-env VITE_EXPERIMENT_FLOW=project vite",
         "build": "tsc && vite build",
+        "build:project": "cross-env VITE_EXPERIMENT_FLOW=project tsc && vite build",
         "build:verification": "cross-env VITE_APP_MODE=verification tsc && vite build",
         "lint": "eslint . --report-unused-disable-directives --max-warnings 0",
         "preview": "vite preview"

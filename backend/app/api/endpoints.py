@@ -1,7 +1,8 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Header, status
 from sqlalchemy.orm import Session
 from sqlalchemy import func
 from typing import List
+import numpy as np
 from app.models.schemas import (
     GenerateTextRequest, GenerateTextResponse,
     VerifySpanRequest, VerifySpanResponse,
@@ -15,7 +16,8 @@ from app.models.db_schemas import (
     SessionCreate, SessionResponse, SessionEndRequest,
     SessionDataExport, VerificationExport, GazeMetricsExport,
     UpdateUserFeedbackRequest, BulkGazeEventsRequest, GazeEventIn,
-    QuestionnaireSubmitRequest
+    QuestionnaireSubmitRequest, DemographicsSubmitRequest,
+    TopicSelectionSubmitRequest, PostSurveySubmitRequest
 )
 from app.services.gemini_service import gemini_service
 from app.services.tobii_service import tobii_service
@@ -24,15 +26,28 @@ from app.database.database import get_db
 from app.database.service import db_service
 from app.database.models import (
     GazeEvent, Verification, GazeMetrics, Session as SessionModel,
-    QuestionnaireResponse as QuestionnaireModel
+    QuestionnaireResponse as QuestionnaireModel,
+    QuestionnaireGazeData,
+    Demographics as DemographicsModel,
+    PostSurvey as PostSurveyModel,
+    TopicSelection as TopicSelectionModel
 )
-from app.config.settings import GEMINI_MODEL_NAME
+from app.config.settings import GEMINI_MODEL_NAME, PII_API_KEY
 
 import logging
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter()
+
+
+def require_pii_api_key(x_api_key: str = Header(default=None)):
+    """Lightweight API-key check to guard PII-bearing endpoints."""
+    if not PII_API_KEY:
+        # Allow unauthenticated calls when no key is configured (local/dev).
+        return
+    if x_api_key != PII_API_KEY:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid or missing API key")
 
 @router.get("/")
 async def root():
@@ -317,7 +332,7 @@ def ingest_gaze_events(
     return {"saved": saved}
 
 
-@router.post("/experiment/questionnaire")
+@router.post("/experiment/questionnaire", dependencies=[Depends(require_pii_api_key)])
 def submit_questionnaire(
     request: QuestionnaireSubmitRequest,
     db: Session = Depends(get_db)
@@ -325,25 +340,188 @@ def submit_questionnaire(
     """Persist questionnaire responses for a trial.
 
     Creates a record bound to the current or provided session_id.
+    Also stores questionnaire gaze data if provided.
     """
     session = db_service.get_session_by_id(db, request.session_id)
     if not session:
         raise HTTPException(status_code=404, detail="Session not found")
 
+    # Normalize extent to None when user reports no hallucination
+    q2_extent = None if request.q1_type == "no" else request.q2_extent
+
     record = QuestionnaireModel(
         session_id=request.session_id,
         trial_id=request.trial_id,
-        q1_contains_errors=request.q1_contains_errors,
-        q2_confidence=request.q2_confidence,
-        q3_extent=request.q3_extent,
+        q1_contains_errors=request.q1_type,  # Map new field to DB column
+        q2_confidence=request.q3_confidence,  # Map q3_confidence to q2_confidence column
+        q3_extent=q2_extent,  # Map q2_extent to q3_extent column
         started_at_ms=request.started_at_ms,
         finished_reading_at_ms=request.finished_reading_at_ms,
         submitted_at_ms=request.submitted_at_ms,
     )
-    db.add(record)
-    db.commit()
+
+    questionnaire_gaze = None
+    if (
+        request.questionnaire_start_time_ms is not None
+        and request.submitted_at_ms is not None
+        and request.questionnaire_gaze_points is not None
+    ):
+        gaze_points = request.questionnaire_gaze_points
+        duration_ms = request.submitted_at_ms - request.questionnaire_start_time_ms
+
+        valid_points = [p for p in gaze_points if p.get("x") is not None and p.get("y") is not None]
+        total_samples = len(gaze_points)
+        valid_samples = len(valid_points)
+        missing_percentage = (total_samples - valid_samples) / total_samples if total_samples > 0 else 1.0
+
+        if valid_points:
+            x_vals = [p["x"] for p in valid_points]
+            y_vals = [p["y"] for p in valid_points]
+            mean_x = float(np.mean(x_vals))
+            mean_y = float(np.mean(y_vals))
+            std_x = float(np.std(x_vals))
+            std_y = float(np.std(y_vals))
+        else:
+            mean_x = mean_y = std_x = std_y = None
+
+        questionnaire_gaze = QuestionnaireGazeData(
+            session_id=request.session_id,
+            trial_id=request.trial_id,
+            questionnaire_start_time=request.questionnaire_start_time_ms * 1000,  # convert to microseconds
+            questionnaire_end_time=request.submitted_at_ms * 1000,  # convert to microseconds
+            questionnaire_duration_ms=duration_ms,
+            raw_gaze_count=len(gaze_points),
+            total_samples=total_samples,
+            valid_samples=valid_samples,
+            missing_percentage=missing_percentage,
+            mean_x=mean_x,
+            mean_y=mean_y,
+            std_x=std_x,
+            std_y=std_y,
+        )
+
+    try:
+        db.add(record)
+        if questionnaire_gaze:
+            db.add(questionnaire_gaze)
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
     db.refresh(record)
+    if questionnaire_gaze:
+        db.refresh(questionnaire_gaze)
+        logger.info(
+            "Questionnaire gaze data saved for trial %s: %d points, %.0fms duration",
+            request.trial_id,
+            len(request.questionnaire_gaze_points),
+            questionnaire_gaze.questionnaire_duration_ms,
+        )
+
     return {"id": record.id, "message": "Questionnaire saved"}
+
+
+@router.post("/experiment/demographics", dependencies=[Depends(require_pii_api_key)])
+def submit_demographics(
+    request: DemographicsSubmitRequest,
+    db: Session = Depends(get_db)
+):
+    """Persist participant demographics (normalized table)."""
+    logger.info(f"Received demographics submission for session {request.session_id}")
+    session = db_service.get_session_by_id(db, request.session_id)
+    if not session:
+        raise HTTPException(status_code=404, detail="Session not found")
+
+    # Upsert into normalized table
+    existing = db.query(DemographicsModel).filter_by(session_id=request.session_id).first()
+    payload = request.model_dump(exclude={"session_id"})
+    if existing:
+        for k, v in payload.items():
+            setattr(existing, k, v)
+        db.commit()
+        db.refresh(existing)
+        logger.info(f"Demographics updated for session {request.session_id}")
+        return {"message": "Demographics updated", "id": existing.id}
+    else:
+        record = DemographicsModel(
+            session_id=request.session_id,
+            **payload
+        )
+        db.add(record)
+        db.commit()
+        db.refresh(record)
+        logger.info(f"Demographics saved successfully for session {request.session_id}")
+        return {"message": "Demographics saved", "id": record.id}
+
+
+@router.post("/experiment/topic_selection", dependencies=[Depends(require_pii_api_key)])
+def submit_topic_selection(
+    request: TopicSelectionSubmitRequest,
+    db: Session = Depends(get_db)
+):
+    """Persist topic selection (normalized table)."""
+    logger.info(f"Received topic selection for session {request.session_id}: {request.selected_topic_ids}")
+    session = db_service.get_session_by_id(db, request.session_id)
+    if not session:
+        raise HTTPException(status_code=404, detail="Session not found")
+
+    existing = db.query(TopicSelectionModel).filter_by(session_id=request.session_id).first()
+    if existing:
+        existing.selected_topic_ids = request.selected_topic_ids
+        db.commit()
+        db.refresh(existing)
+        logger.info(f"Topic selection updated for session {request.session_id}")
+        return {"message": "Topic selection updated", "id": existing.id}
+    else:
+        record = TopicSelectionModel(
+            session_id=request.session_id,
+            selected_topic_ids=request.selected_topic_ids
+        )
+        db.add(record)
+        db.commit()
+        db.refresh(record)
+        logger.info(f"Topic selection saved successfully for session {request.session_id}")
+        return {"message": "Topic selection saved", "id": record.id}
+
+
+@router.post("/experiment/post_survey", dependencies=[Depends(require_pii_api_key)])
+def submit_post_survey(
+    request: PostSurveySubmitRequest,
+    db: Session = Depends(get_db)
+):
+    """Persist post-experiment survey (normalized table)."""
+    logger.info(f"Received post-survey submission for session {request.session_id}")
+    session = db_service.get_session_by_id(db, request.session_id)
+    if not session:
+        raise HTTPException(status_code=404, detail="Session not found")
+
+    existing = db.query(PostSurveyModel).filter_by(session_id=request.session_id).first()
+    if existing:
+        existing.instruction_clarity = request.instruction_clarity
+        existing.equipment_comfort = request.equipment_comfort
+        existing.task_flow = request.task_flow
+        existing.task_confidence = request.task_confidence
+        existing.cognitive_load = request.cognitive_load
+        existing.comments = request.comments
+        db.commit()
+        db.refresh(existing)
+        logger.info(f"Post-survey updated for session {request.session_id}")
+        return {"message": "Post-survey updated", "id": existing.id}
+    else:
+        record = PostSurveyModel(
+            session_id=request.session_id,
+            instruction_clarity=request.instruction_clarity,
+            equipment_comfort=request.equipment_comfort,
+            task_flow=request.task_flow,
+            task_confidence=request.task_confidence,
+            cognitive_load=request.cognitive_load,
+            comments=request.comments
+        )
+        db.add(record)
+        db.commit()
+        db.refresh(record)
+        logger.info(f"Post-survey saved successfully for session {request.session_id}")
+        return {"message": "Post-survey saved", "id": record.id}
 
 
 # Gaze Preprocessing Endpoints

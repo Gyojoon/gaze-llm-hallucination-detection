@@ -7,6 +7,9 @@ GEMINI_MODEL_NAME = "gemini-2.5-flash"
 VERIFICATION_SOURCE_COUNT = 3
 VERIFICATION_DWELL_TIME_MS = 2000
 
+# Basic API key used to protect PII-bearing endpoints (optional for local dev)
+PII_API_KEY = os.getenv("PII_API_KEY")
+
 # Database Configuration
 DATABASE_DIR = Path(__file__).parent.parent.parent / "data"
 DATABASE_DIR.mkdir(exist_ok=True)

@@ -10,8 +10,10 @@ interface Props {
 }
 
 export const GazeOverlay: React.FC<Props> = ({ enabled }) => {
+  const realGazeData = useGazeWebSocket(enabled);
+  const mockGazeData = useMockGaze(enabled);
   const useReal = enabled && !!experimentConfig.gaze.websocketUrl && !experimentConfig.gaze.useMock;
-  const gaze = useReal ? useGazeWebSocket(enabled) : useMockGaze(enabled);
+  const gaze = useReal ? realGazeData : mockGazeData;
 
   // Record gaze points to buffer when enabled
   useEffect(() => {

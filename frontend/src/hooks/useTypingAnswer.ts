@@ -1,47 +1,61 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { experimentConfig } from '../config';
 
 export function useTypingAnswer(fullText: string) {
   const [visible, setVisible] = useState('');
   const [done, setDone] = useState(false);
   const [started, setStarted] = useState(false);
-  const startTs = useRef<number | null>(null);
+  const [startedAt, setStartedAt] = useState<number | null>(null);
+  const [finishedAt, setFinishedAt] = useState<number | null>(null);
+  const delayRef = useRef<number | null>(null);
+  const fullTextRef = useRef(fullText);
 
-  const delay = useMemo(() => {
-    const [min, max] = experimentConfig.typing.initialDelayMsRange;
-    return Math.floor(min + Math.random() * (max - min));
-  }, []);
+  // Reset state when fullText changes
+  useEffect(() => {
+    fullTextRef.current = fullText;
+  }, [fullText]);
 
   useEffect(() => {
-    setVisible('');
-    setDone(false);
-    setStarted(false);
-    startTs.current = null;
+    // Only initialize if we haven't started yet
+    if (started || done) return;
+
+    // Compute delay once per fullText
+    if (delayRef.current === null) {
+      const [min, max] = experimentConfig.typing.initialDelayMsRange;
+      const random = Math.random();
+      delayRef.current = Math.floor(min + random * (max - min));
+    }
+    const delay = delayRef.current;
 
     const timer = setTimeout(() => {
       setStarted(true);
-      startTs.current = Date.now();
+      setStartedAt(Date.now());
       let idx = 0;
       const tick = () => {
-        idx = Math.min(fullText.length, idx + experimentConfig.typing.charsPerTick);
-        setVisible(fullText.slice(0, idx));
-        if (idx < fullText.length) {
+        idx = Math.min(fullTextRef.current.length, idx + experimentConfig.typing.charsPerTick);
+        setVisible(fullTextRef.current.slice(0, idx));
+        if (idx < fullTextRef.current.length) {
           setTimeout(tick, experimentConfig.typing.tickMs);
         } else {
+          setFinishedAt(Date.now());
           setDone(true);
         }
       };
       tick();
     }, delay);
 
-    return () => clearTimeout(timer);
-  }, [fullText, delay]);
+    return () => {
+      clearTimeout(timer);
+      // Reset for next fullText
+      delayRef.current = null;
+    };
+  }, [fullText, started, done]);
 
   return {
     visible,
     isTyping: started && !done,
     isDone: done,
-    startedAt: startTs.current,
-    finishedAt: done ? Date.now() : null,
+    startedAt,
+    finishedAt,
   } as const;
 }

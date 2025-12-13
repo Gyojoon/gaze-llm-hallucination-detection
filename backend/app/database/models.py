@@ -192,9 +192,10 @@ class QuestionnaireResponse(Base):
     timestamp = Column(DateTime, default=datetime.utcnow, nullable=False, index=True)
 
     trial_id = Column(String(100), nullable=False, index=True)
-    q1_contains_errors = Column(String(10), nullable=False)  # yes|no|unsure
+    # Allow detailed labels like "factual_incorrectness"
+    q1_contains_errors = Column(String(50), nullable=False)  # yes|no|unsure|factual_incorrectness|...
     q2_confidence = Column(Integer, nullable=False)  # 1..5
-    q3_extent = Column(String(30))  # optional categorical
+    q3_extent = Column(String(50))  # optional categorical (e.g., about_half)
 
     started_at_ms = Column(Float)
     finished_reading_at_ms = Column(Float)
@@ -358,6 +359,49 @@ class TrialGazeData(Base):
     )
 
 
+class QuestionnaireGazeData(Base):
+    """
+    Stores gaze data collected during questionnaire period (separate from reading period).
+    
+    Collected when user submits questionnaire ("Submit & Next Trial" button).
+    Contains gaze points recorded while user answered the three questions.
+    """
+    __tablename__ = "questionnaire_gaze_data"
+
+    id = Column(Integer, primary_key=True, index=True)
+    session_id = Column(Integer, ForeignKey("sessions.id", ondelete="CASCADE"), nullable=False, index=True)
+    trial_id = Column(String(100), nullable=False, index=True)
+    
+    # Timing - when questionnaire was displayed and submitted
+    questionnaire_start_time = Column(Float, nullable=False)  # microseconds since epoch (when questionnaire appeared)
+    questionnaire_end_time = Column(Float, nullable=False)  # microseconds since epoch (when submitted)
+    questionnaire_duration_ms = Column(Float, nullable=False)
+    
+    # Raw gaze data count
+    raw_gaze_count = Column(Integer, nullable=False, default=0)
+    
+    # Quality metrics
+    total_samples = Column(Integer, nullable=False)
+    valid_samples = Column(Integer, nullable=False)
+    missing_percentage = Column(Float, nullable=False)
+    
+    # Simple statistics (no fixation detection needed for questionnaire period)
+    mean_x = Column(Float)  # average gaze position
+    mean_y = Column(Float)
+    std_x = Column(Float)  # standard deviation (spread)
+    std_y = Column(Float)
+    
+    # Timestamp
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    
+    # Relationship
+    session = relationship("Session", backref="questionnaire_gaze_data")
+    
+    __table_args__ = (
+        Index('idx_questionnaire_gaze_session_trial', 'session_id', 'trial_id'),
+    )
+
+
 class UserGazeData(Base):
     """
     Stores aggregated gaze data at user/session level across all trials.
@@ -400,4 +444,87 @@ class UserGazeData(Base):
     
     __table_args__ = (
         Index('idx_user_gaze_session', 'session_id'),
+    )
+
+
+class Demographics(Base):
+    """
+    Stores participant demographics for a session in a normalized table
+    instead of embedding into `sessions.session_metadata`.
+    """
+    __tablename__ = "demographics"
+
+    id = Column(Integer, primary_key=True, index=True)
+    session_id = Column(Integer, ForeignKey("sessions.id", ondelete="CASCADE"), nullable=False, index=True, unique=True)
+
+    age_range = Column(String(50), nullable=False)
+    gender = Column(String(50), nullable=False)
+    gender_self_describe = Column(String(200))
+    education = Column(String(100), nullable=False)
+    education_other = Column(String(200))
+    field_of_study = Column(String(100), nullable=False)
+    field_of_study_other = Column(String(200))
+    english_proficiency = Column(String(50), nullable=False)
+    llm_usage_frequency = Column(String(50), nullable=False)
+    ai_trust = Column(String(50), nullable=False)
+    ai_hallucination_experience = Column(String(50), nullable=False)
+    vision_conditions = Column(JSON, nullable=False)
+    vision_condition_other = Column(String(200))
+    privacy_consent = Column(Boolean, nullable=False)
+    share_data_consent = Column(Boolean, nullable=False)
+    summary_consent = Column(Boolean, nullable=False)
+    summary_email = Column(String(200))
+    signature = Column(String(200), nullable=False)
+    consent_date = Column(String(50), nullable=False)
+
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+    session = relationship("Session", backref="demographics", uselist=False)
+
+    __table_args__ = (
+        Index('idx_demographics_session_unique', 'session_id', unique=True),
+    )
+
+
+class PostSurvey(Base):
+    """
+    Stores post-experiment survey responses in a normalized table.
+    Likert-style questions are stored as integers (1-5) when applicable.
+    """
+    __tablename__ = "post_surveys"
+
+    id = Column(Integer, primary_key=True, index=True)
+    session_id = Column(Integer, ForeignKey("sessions.id", ondelete="CASCADE"), nullable=False, index=True, unique=True)
+
+    instruction_clarity = Column(String(20), nullable=False)
+    equipment_comfort = Column(String(20), nullable=False)
+    task_flow = Column(String(20), nullable=False)
+    task_confidence = Column(String(20), nullable=False)
+    cognitive_load = Column(String(50), nullable=False)
+    comments = Column(Text)
+
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+    session = relationship("Session", backref="post_survey", uselist=False)
+
+    __table_args__ = (
+        Index('idx_post_survey_session_unique', 'session_id', unique=True),
+    )
+
+
+class TopicSelection(Base):
+    """
+    Stores selected topic IDs per session.
+    """
+    __tablename__ = "topic_selections"
+
+    id = Column(Integer, primary_key=True, index=True)
+    session_id = Column(Integer, ForeignKey("sessions.id", ondelete="CASCADE"), nullable=False, index=True, unique=True)
+    selected_topic_ids = Column(JSON, nullable=False)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+    session = relationship("Session", backref="topic_selection", uselist=False)
+
+    __table_args__ = (
+        Index('idx_topic_selection_session_unique', 'session_id', unique=True),
     )

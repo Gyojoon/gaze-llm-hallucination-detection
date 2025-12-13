@@ -27,7 +27,7 @@ export function useGazeWebSocket(enabled: boolean) {
         const data = JSON.parse(ev.data);
         const xNorm = Number(data.x);
         const yNorm = Number(data.y);
-        const timestamp = Number(data.timestamp) ?? Date.now();
+        const timestamp = Number(data.timestamp) || Date.now();
         if (!isFinite(xNorm) || !isFinite(yNorm)) return;
 
         // Map normalized coords to client viewport
