@@ -100,7 +100,6 @@ install-pyenv-win.ps1
 package-lock.json
 
 # Data and output files
-data/
 *.csv
 *.parquet
 *.json.bak
