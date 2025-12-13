@@ -97,9 +97,50 @@ class UpdateUserFeedbackRequest(BaseModel):
 class QuestionnaireSubmitRequest(BaseModel):
     session_id: int
     trial_id: str
-    q1_contains_errors: str  # 'yes' | 'no' | 'unsure'
-    q2_confidence: int       # 1..5
-    q3_extent: Optional[str] = None  # categorical when q1 = yes
+    q1_type: str  # 'no' | 'factual_incorrectness' | 'invention' | 'irrelevant_output' | 'logical_contradiction'
+    q2_extent: Optional[str] = None  # 'small_detail' | 'some_parts' | 'about_half' | 'most_of_it' | 'almost_everything' | null (if q1 is 'no')
+    q3_confidence: int  # 1..5
     started_at_ms: Optional[float] = None
     finished_reading_at_ms: Optional[float] = None
     submitted_at_ms: Optional[float] = None
+    # Questionnaire gaze data
+    questionnaire_start_time_ms: Optional[float] = None
+    questionnaire_gaze_points: Optional[list] = None
+
+
+class DemographicsSubmitRequest(BaseModel):
+    session_id: int
+    age_range: str
+    gender: str
+    gender_self_describe: Optional[str] = None
+    education: str
+    education_other: Optional[str] = None
+    field_of_study: str
+    field_of_study_other: Optional[str] = None
+    english_proficiency: str
+    llm_usage_frequency: str
+    ai_trust: str
+    ai_hallucination_experience: str
+    vision_conditions: List[str]
+    vision_condition_other: Optional[str] = None
+    privacy_consent: bool
+    share_data_consent: bool
+    summary_consent: bool
+    summary_email: Optional[str] = None
+    signature: str
+    consent_date: str
+
+
+class TopicSelectionSubmitRequest(BaseModel):
+    session_id: int
+    selected_topic_ids: List[int]
+
+
+class PostSurveySubmitRequest(BaseModel):
+    session_id: int
+    instruction_clarity: str  # Likert response
+    equipment_comfort: str  # Likert response
+    task_flow: str  # Likert response
+    task_confidence: str  # Likert response
+    cognitive_load: str  # Cognitive load response
+    comments: Optional[str] = None

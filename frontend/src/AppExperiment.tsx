@@ -1,9 +1,126 @@
-import TrialView from './components/TrialView';
+import { useEffect, useState } from 'react';
+import { IntroView } from './components/IntroView';
+import { TopicSelectionView } from './components/TopicSelectionView';
+import { PostExperimentView } from './components/PostExperimentView';
+import { ExperimentRunner } from './components/ExperimentRunner';
+import type { Demographics, TrialItem, PostSurvey } from './types.experiment';
+import { getTrialsForParticipant } from './lib/latinSquare.experiment';
+import { createSession, endSession } from './api/session';
+import { submitDemographics, submitTopicSelection, submitPostSurvey } from './api/experiment';
 
 function App() {
+  // Always use project flow by default
+  const [step, setStep] = useState<'intro' | 'topics' | 'experiment' | 'post'>('intro');
+  const [selectedTopicIds, setSelectedTopicIds] = useState<number[] | null>(null);
+  const [sessionId, setSessionId] = useState<number | null>(null);
+  const [trials, setTrials] = useState<TrialItem[]>([]);
+  const [participantId] = useState<string>(() => `P-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`);
+
+  // Create session on mount
+  useEffect(() => {
+    (async () => {
+      try {
+        const session = await createSession(participantId, { source: 'project_flow', mode: 'experiment' });
+        setSessionId(session.id);
+        console.log('Session created:', session.id);
+      } catch (e) {
+        console.error('Failed to create session:', e);
+      }
+    })();
+  }, [participantId]);
+
+  const handleDemographicsComplete = async (d: Demographics) => {
+    if (sessionId) {
+      try {
+        console.log('Submitting demographics for session:', sessionId);
+        await submitDemographics(sessionId, d as unknown as Record<string, unknown>);
+        console.log('Demographics saved successfully');
+      } catch (e) {
+        console.error('Failed to save demographics:', e);
+        alert('Failed to save demographics. Please try again.');
+      }
+    } else {
+      console.error('No session ID available when saving demographics');
+      alert('Session not ready. Please wait and try again.');
+    }
+    setStep('topics');
+  };
+
+  const handleTopicsConfirm = async (ids: number[]) => {
+    setSelectedTopicIds(ids);
+    if (sessionId) {
+      try {
+        console.log('Submitting topic selection for session:', sessionId);
+        await submitTopicSelection(sessionId, ids);
+        console.log('Topic selection saved successfully');
+      } catch (e) {
+        console.error('Failed to save topic selection:', e);
+        alert('Failed to save topic selection.');
+      }
+    } else {
+      console.error('No session ID available when saving topics');
+    }
+    // Generate trial order
+    const generatedTrials = getTrialsForParticipant(participantId, ids);
+    setTrials(generatedTrials);
+    setStep('experiment');
+  };
+
+  const handleExperimentComplete = () => {
+    setStep('post');
+  };
+
+  const handleSkipToNext = () => {
+    if (step === 'intro') {
+      setStep('topics');
+    } else if (step === 'topics') {
+      // Generate trials with default selection or skip
+      const generatedTrials = getTrialsForParticipant(participantId, selectedTopicIds || [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+      setTrials(generatedTrials);
+      setStep('experiment');
+    } else if (step === 'post') {
+      // Complete the experiment
+      alert('Thank you for completing the experiment!');
+    }
+  };
+
+  const handlePostSurveySubmit = async (survey: PostSurvey) => {
+    if (sessionId) {
+      try {
+        console.log('Submitting post-survey for session:', sessionId);
+        await submitPostSurvey(sessionId, survey as unknown as Record<string, unknown>);
+        console.log('Post-survey saved successfully');
+        await endSession(sessionId);
+        console.log('Session ended');
+        alert('Thank you for completing the experiment!');
+      } catch (e) {
+        console.error('Failed to save post-survey or end session:', e);
+        alert('Failed to submit. Please contact the researcher.');
+      }
+    } else {
+      console.error('No session ID available when saving post-survey');
+      alert('Session not found. Please contact the researcher.');
+    }
+  };
+
   return (
     <div className="min-h-screen bg-gray-50 text-gray-900">
-      <TrialView />
+      {step === 'intro' && (
+        <IntroView onComplete={handleDemographicsComplete} onSkip={handleSkipToNext} />
+      )}
+      {step === 'topics' && (
+        <TopicSelectionView onConfirm={handleTopicsConfirm} onSkip={handleSkipToNext} />
+      )}
+      {step === 'experiment' && sessionId && trials.length > 0 && (
+        <ExperimentRunner
+          sessionId={sessionId}
+          trials={trials}
+          onComplete={handleExperimentComplete}
+        />
+      )}
+      {step === 'post' && (
+        <PostExperimentView onSubmit={handlePostSurveySubmit} onSkip={handleSkipToNext} />
+      )}
     </div>
   );
 }

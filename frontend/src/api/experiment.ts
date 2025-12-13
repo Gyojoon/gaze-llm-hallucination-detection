@@ -2,8 +2,20 @@ import { QuestionnaireResponse } from '../types';
 
 const BASE_URL = import.meta.env.VITE_BACKEND_URL ?? 'http://localhost:8002';
 
+interface GazePoint {
+  x: number;
+  y: number;
+  timestamp: number;
+  left_validity: boolean;
+  right_validity: boolean;
+}
+
 // Store gaze points in memory during reading phase
-let gazeBuffer: any[] = [];
+let gazeBuffer: GazePoint[] = [];
+
+// Store gaze points during questionnaire period (separate from reading)
+let questionnaireGazeBuffer: GazePoint[] = [];
+let isTrackingQuestionnaire = false;
 
 /**
  * Start buffering gaze points for the current trial
@@ -11,6 +23,7 @@ let gazeBuffer: any[] = [];
  */
 export function startGazeBuffering() {
   gazeBuffer = [];
+  isTrackingQuestionnaire = false;
 }
 
 /**
@@ -23,31 +36,75 @@ export function getAndClearGazeBuffer() {
 }
 
 /**
+ * Start buffering gaze points during questionnaire
+ * Call this when questionnaire appears after "Rate Response"
+ */
+export function startQuestionnaireGazeTracking() {
+  questionnaireGazeBuffer = [];
+  isTrackingQuestionnaire = true;
+}
+
+/**
+ * Get the questionnaire gaze buffer and clear it
+ */
+export function getAndClearQuestionnaireGazeBuffer() {
+  const buffer = [...questionnaireGazeBuffer];
+  questionnaireGazeBuffer = [];
+  isTrackingQuestionnaire = false;
+  return buffer;
+}
+
+/**
+ * Stop questionnaire gaze tracking without clearing buffer
+ */
+export function stopQuestionnaireGazeTracking() {
+  isTrackingQuestionnaire = false;
+}
+
+/**
  * Add a gaze point to the current trial buffer
  * Called from the gaze websocket/mock gaze hook
+ * Routes to appropriate buffer based on tracking state
  */
 export function recordGazePoint(x: number, y: number, timestamp: number) {
-  if (gazeBuffer.length < 10000) { // Limit buffer to prevent memory issues
-    gazeBuffer.push({
-      x,
-      y,
-      timestamp,
-      left_validity: true,
-      right_validity: true
-    });
+  const point = {
+    x,
+    y,
+    timestamp,
+    left_validity: true,
+    right_validity: true
+  };
+  
+  // Route to questionnaire buffer if tracking questionnaire
+  if (isTrackingQuestionnaire) {
+    if (questionnaireGazeBuffer.length < 10000) {
+      questionnaireGazeBuffer.push(point);
+    }
+  } else {
+    // Otherwise route to reading buffer
+    if (gazeBuffer.length < 10000) {
+      gazeBuffer.push(point);
+    }
   }
 }
 
-export async function submitQuestionnaire(sessionId: number, resp: QuestionnaireResponse) {
+export async function submitQuestionnaire(
+  sessionId: number,
+  resp: QuestionnaireResponse,
+  questionnaireStartTime?: number,
+  questionnaireGazePoints?: GazePoint[]
+) {
   const payload = {
     session_id: sessionId,
     trial_id: resp.trialId,
-    q1_contains_errors: resp.q1ContainsErrors,
-    q2_confidence: resp.q2Confidence,
-    q3_extent: resp.q3Extent,
+    q1_type: resp.q1_type,
+    q2_extent: resp.q2_extent,
+    q3_confidence: resp.q3_confidence,
     started_at_ms: resp.startedAt,
     finished_reading_at_ms: resp.finishedReadingAt,
     submitted_at_ms: resp.submittedAt,
+    questionnaire_start_time_ms: questionnaireStartTime,
+    questionnaire_gaze_points: questionnaireGazePoints,
   };
 
   const res = await fetch(`${BASE_URL}/api/experiment/questionnaire`, {
@@ -79,7 +136,7 @@ export async function submitDoneReading(
   trialId: string,
   readingStartTimeMs: number,
   readingEndTimeMs: number,
-  gazePoints: any[]
+  gazePoints: GazePoint[]
 ) {
   const payload = {
     session_id: sessionId,
@@ -120,6 +177,95 @@ export async function exportUserGazeData(sessionId: number) {
   const res = await fetch(`${BASE_URL}/api/experiment/user_gaze_export/${sessionId}`);
   if (!res.ok) {
     throw new Error(`Failed to export user gaze data: ${res.status}`);
+  }
+  return res.json();
+}
+
+/**
+ * Submit demographics
+ */
+export async function submitDemographics(sessionId: number, demographics: Record<string, unknown>) {
+  const payload = {
+    session_id: sessionId,
+    age_range: demographics.ageRange,
+    gender: demographics.gender,
+    gender_self_describe: demographics.genderSelfDescribe,
+    education: demographics.education,
+    education_other: demographics.educationOther,
+    field_of_study: demographics.fieldOfStudy,
+    field_of_study_other: demographics.fieldOfStudyOther,
+    english_proficiency: demographics.englishProficiency,
+    llm_usage_frequency: demographics.llmUsageFrequency,
+    ai_trust: demographics.aiTrust,
+    ai_hallucination_experience: demographics.aiHallucinationExperience,
+    vision_conditions: demographics.visionConditions,
+    vision_condition_other: demographics.visionConditionOther,
+    privacy_consent: demographics.privacyConsent,
+    share_data_consent: demographics.shareDataConsent,
+    summary_consent: demographics.summaryConsent,
+    summary_email: demographics.summaryEmail,
+    signature: demographics.signature,
+    consent_date: demographics.consentDate,
+  };
+
+  const res = await fetch(`${BASE_URL}/api/experiment/demographics`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+
+  if (!res.ok) {
+    const text = await res.text();
+    throw new Error(`Failed to submit demographics: ${res.status} ${text}`);
+  }
+  return res.json();
+}
+
+/**
+ * Submit topic selection
+ */
+export async function submitTopicSelection(sessionId: number, selectedTopicIds: number[]) {
+  const payload = {
+    session_id: sessionId,
+    selected_topic_ids: selectedTopicIds,
+  };
+
+  const res = await fetch(`${BASE_URL}/api/experiment/topic_selection`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+
+  if (!res.ok) {
+    const text = await res.text();
+    throw new Error(`Failed to submit topic selection: ${res.status} ${text}`);
+  }
+  return res.json();
+}
+
+/**
+ * Submit post-survey
+ */
+export async function submitPostSurvey(sessionId: number, survey: Record<string, unknown>) {
+  const payload = {
+    session_id: sessionId,
+    instruction_clarity: survey.instructionClarity,
+    equipment_comfort: survey.equipmentComfort,
+    task_flow: survey.taskFlow,
+    task_confidence: survey.taskConfidence,
+    cognitive_load: survey.cognitiveLoad,
+    comments: survey.comments,
+  };
+
+  const res = await fetch(`${BASE_URL}/api/experiment/post_survey`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+
+  if (!res.ok) {
+    const text = await res.text();
+    throw new Error(`Failed to submit post-survey: ${res.status} ${text}`);
   }
   return res.json();
 }

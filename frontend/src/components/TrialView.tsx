@@ -99,8 +99,9 @@ export const TrialView: React.FC = () => {
       console.log('Done reading response:', response);
 
       setReadingDone(true);
-    } catch (e: any) {
-      setSubmitError(e?.message ?? 'Failed to process done reading');
+    } catch (e: unknown) {
+      const errorMessage = e instanceof Error ? e.message : 'Failed to process done reading';
+      setSubmitError(errorMessage);
       console.error('Error in handleDoneReading:', e);
     } finally {
       setDoneReadingLoading(false);
@@ -121,8 +122,9 @@ export const TrialView: React.FC = () => {
         setSubmitted(false);
         setIndex(i => Math.min(i + 1, (order.length || trials24.length) - 1));
       }, 600);
-    } catch (e: any) {
-      setSubmitError(e?.message ?? 'Failed to submit');
+    } catch (e: unknown) {
+      const errorMessage = e instanceof Error ? e.message : 'Failed to submit';
+      setSubmitError(errorMessage);
     }
   };
 
