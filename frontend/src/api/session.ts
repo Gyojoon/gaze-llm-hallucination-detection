@@ -16,3 +16,17 @@ export async function createSession(participantId?: string, metadata?: Record<st
   }
   return res.json();
 }
+
+export async function endSession(sessionId: number, notes?: string) {
+  const payload = notes ? { notes } : {};
+  const res = await fetch(`${BASE_URL}/api/sessions/${sessionId}/end`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) {
+    const text = await res.text();
+    throw new Error(`Failed to end session: ${res.status} ${text}`);
+  }
+  return res.json();
+}

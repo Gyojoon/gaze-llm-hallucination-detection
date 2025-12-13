@@ -14,7 +14,7 @@ export function useMockGaze(enabled: boolean) {
   useEffect(() => {
     if (!enabled || !experimentConfig.gaze.useMock) return;
 
-    let t0 = performance.now();
+    const t0 = performance.now();
     const centerX = window.innerWidth / 2;
     const centerY = window.innerHeight / 3;
 

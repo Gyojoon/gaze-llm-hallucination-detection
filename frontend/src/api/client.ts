@@ -70,7 +70,7 @@ export const getEyeTrackerStatus = async () => {
 // Session management
 export interface SessionCreateRequest {
     participant_id?: string;
-    session_metadata?: Record<string, any>;
+    session_metadata?: Record<string, unknown>;
 }
 
 export interface SessionResponse {
