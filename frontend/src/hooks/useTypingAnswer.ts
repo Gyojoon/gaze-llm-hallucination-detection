@@ -13,6 +13,13 @@ export function useTypingAnswer(fullText: string) {
   // Reset state when fullText changes
   useEffect(() => {
     fullTextRef.current = fullText;
+    // Reset all state for new text
+    setVisible('');
+    setDone(false);
+    setStarted(false);
+    setStartedAt(null);
+    setFinishedAt(null);
+    delayRef.current = null;
   }, [fullText]);
 
   useEffect(() => {
