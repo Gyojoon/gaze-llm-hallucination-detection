@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { IntroView } from './components/IntroView';
 import { TopicSelectionView } from './components/TopicSelectionView';
 import { PostExperimentView } from './components/PostExperimentView';
+import { CompletionView } from './components/CompletionView';
 import { ExperimentRunner } from './components/ExperimentRunner';
 import type { Demographics, TrialItem, PostSurvey } from './types.experiment';
 import { getTrialsForParticipant } from './lib/latinSquare.experiment';
@@ -10,7 +11,7 @@ import { submitDemographics, submitTopicSelection, submitPostSurvey } from './ap
 
 function App() {
   // Always use project flow by default
-  const [step, setStep] = useState<'intro' | 'topics' | 'experiment' | 'post'>('intro');
+  const [step, setStep] = useState<'intro' | 'topics' | 'experiment' | 'post' | 'completed'>('intro');
   const [selectedTopicIds, setSelectedTopicIds] = useState<number[] | null>(null);
   const [sessionId, setSessionId] = useState<number | null>(null);
   const [trials, setTrials] = useState<TrialItem[]>([]);
@@ -80,7 +81,8 @@ function App() {
       setStep('experiment');
     } else if (step === 'post') {
       // Complete the experiment
-      alert('Thank you for completing the experiment!');
+      // Complete the experiment
+      setStep('completed');
     }
   };
 
@@ -92,7 +94,8 @@ function App() {
         console.log('Post-survey saved successfully');
         await endSession(sessionId);
         console.log('Session ended');
-        alert('Thank you for completing the experiment!');
+        console.log('Session ended');
+        setStep('completed');
       } catch (e) {
         console.error('Failed to save post-survey or end session:', e);
         alert('Failed to submit. Please contact the researcher.');
@@ -120,6 +123,9 @@ function App() {
       )}
       {step === 'post' && (
         <PostExperimentView onSubmit={handlePostSurveySubmit} onSkip={handleSkipToNext} />
+      )}
+      {step === 'completed' && (
+        <CompletionView />
       )}
     </div>
   );
