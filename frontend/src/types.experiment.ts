@@ -29,7 +29,7 @@ export interface QuestionnaireResponse {
 
 export interface Demographics {
   // Part A: Participant Information
-  ageRange: string;
+  age: number | '';
   gender: string;
   education: string;
   educationOther?: string;

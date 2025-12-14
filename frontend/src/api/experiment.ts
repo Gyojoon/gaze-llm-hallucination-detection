@@ -187,9 +187,8 @@ export async function exportUserGazeData(sessionId: number) {
 export async function submitDemographics(sessionId: number, demographics: Record<string, unknown>) {
   const payload = {
     session_id: sessionId,
-    age_range: demographics.ageRange,
+    age: demographics.age,
     gender: demographics.gender,
-
     education: demographics.education,
     education_other: demographics.educationOther,
     field_of_study: demographics.fieldOfStudy,

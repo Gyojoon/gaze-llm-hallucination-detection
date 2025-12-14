@@ -457,7 +457,7 @@ class Demographics(Base):
     id = Column(Integer, primary_key=True, index=True)
     session_id = Column(Integer, ForeignKey("sessions.id", ondelete="CASCADE"), nullable=False, index=True, unique=True)
 
-    age_range = Column(String(50), nullable=False)
+    age = Column(Integer, nullable=False)
     gender = Column(String(50), nullable=False)
 
     education = Column(String(100), nullable=False)

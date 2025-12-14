@@ -110,7 +110,7 @@ class QuestionnaireSubmitRequest(BaseModel):
 
 class DemographicsSubmitRequest(BaseModel):
     session_id: int
-    age_range: str
+    age: int
     gender: str
     education: str
     education_other: Optional[str] = None

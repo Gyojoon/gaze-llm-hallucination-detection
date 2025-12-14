@@ -10,7 +10,7 @@ export const IntroView: React.FC<Props> = ({ onComplete, onSkip }) => {
   const [step, setStep] = useState<'welcome' | 'privacy' | 'demographics'>('welcome');
 
   const [formData, setFormData] = useState<Demographics>({
-    ageRange: '',
+    age: '',
     gender: '',
     education: '',
     educationOther: '',
@@ -60,7 +60,7 @@ export const IntroView: React.FC<Props> = ({ onComplete, onSkip }) => {
   const isPrivacyValid = formData.privacyConsent && formData.signature.trim().length > 0;
 
   const isDemographicsValid =
-    !!formData.ageRange &&
+    (typeof formData.age === 'number' && formData.age >= 18 && formData.age <= 80) &&
     !!formData.gender &&
 
     !!formData.education &&
@@ -301,14 +301,23 @@ export const IntroView: React.FC<Props> = ({ onComplete, onSkip }) => {
 
         <div className="bg-white p-8 rounded-xl border border-gray-200 shadow-sm space-y-8">
           <div>
-            <label className="block text-lg font-medium text-gray-800 mb-3">1. Age Range</label>
-            <div className="grid grid-cols-2 gap-3">
-              {['18-24', '25-34', '35-44', '45-54', '55-64', '65 or older', 'Prefer not to say'].map(opt => (
-                <label key={opt} className={`flex items-center p-3 border rounded-lg cursor-pointer hover:bg-gray-50 ${formData.ageRange === opt ? 'bg-blue-50 border-blue-500 ring-1 ring-blue-500' : ''}`}>
-                  <input type="radio" name="age" value={opt} checked={formData.ageRange === opt} onChange={() => setFormData({ ...formData, ageRange: opt })} className="w-4 h-4 text-blue-600" />
-                  <span className="ml-3 text-gray-700">{opt}</span>
-                </label>
-              ))}
+            <label className="block text-lg font-medium text-gray-800 mb-3">1. Age</label>
+            <div className="max-w-xs">
+              <input
+                type="number"
+                min="18"
+                max="80"
+                placeholder="Enter your age (18-80)"
+                value={formData.age}
+                onChange={(e) => {
+                  const val = parseInt(e.target.value);
+                  setFormData({ ...formData, age: isNaN(val) ? '' : val });
+                }}
+                className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none text-lg"
+              />
+              {formData.age !== '' && (formData.age < 18 || formData.age > 80) && (
+                <p className="text-sm text-red-500 mt-2">Please enter a valid age between 18 and 80.</p>
+              )}
             </div>
           </div>
 
