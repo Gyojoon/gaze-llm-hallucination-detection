@@ -459,7 +459,7 @@ class Demographics(Base):
 
     age_range = Column(String(50), nullable=False)
     gender = Column(String(50), nullable=False)
-    gender_self_describe = Column(String(200))
+
     education = Column(String(100), nullable=False)
     education_other = Column(String(200))
     field_of_study = Column(String(100), nullable=False)

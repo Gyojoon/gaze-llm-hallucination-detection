@@ -74,7 +74,7 @@ export function recordGazePoint(x: number, y: number, timestamp: number) {
     left_validity: true,
     right_validity: true
   };
-  
+
   // Route to questionnaire buffer if tracking questionnaire
   if (isTrackingQuestionnaire) {
     if (questionnaireGazeBuffer.length < 10000) {
@@ -189,7 +189,7 @@ export async function submitDemographics(sessionId: number, demographics: Record
     session_id: sessionId,
     age_range: demographics.ageRange,
     gender: demographics.gender,
-    gender_self_describe: demographics.genderSelfDescribe,
+
     education: demographics.education,
     education_other: demographics.educationOther,
     field_of_study: demographics.fieldOfStudy,

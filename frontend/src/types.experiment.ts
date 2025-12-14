@@ -31,7 +31,6 @@ export interface Demographics {
   // Part A: Participant Information
   ageRange: string;
   gender: string;
-  genderSelfDescribe?: string;
   education: string;
   educationOther?: string;
   fieldOfStudy: string;

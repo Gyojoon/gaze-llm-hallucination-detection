@@ -112,7 +112,6 @@ class DemographicsSubmitRequest(BaseModel):
     session_id: int
     age_range: str
     gender: str
-    gender_self_describe: Optional[str] = None
     education: str
     education_other: Optional[str] = None
     field_of_study: str

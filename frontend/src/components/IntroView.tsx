@@ -12,7 +12,6 @@ export const IntroView: React.FC<Props> = ({ onComplete, onSkip }) => {
   const [formData, setFormData] = useState<Demographics>({
     ageRange: '',
     gender: '',
-    genderSelfDescribe: '',
     education: '',
     educationOther: '',
     fieldOfStudy: '',
@@ -63,7 +62,7 @@ export const IntroView: React.FC<Props> = ({ onComplete, onSkip }) => {
   const isDemographicsValid =
     !!formData.ageRange &&
     !!formData.gender &&
-    (formData.gender !== 'Prefer to self-describe' || !!formData.genderSelfDescribe) &&
+
     !!formData.education &&
     (formData.education !== 'Other' || !!formData.educationOther) &&
     !!formData.fieldOfStudy &&
@@ -316,15 +315,12 @@ export const IntroView: React.FC<Props> = ({ onComplete, onSkip }) => {
           <div>
             <label className="block text-lg font-medium text-gray-800 mb-3">2. Gender</label>
             <div className="space-y-3">
-              {['Male', 'Female', 'Non-binary', 'Prefer to self-describe', 'Prefer not to say'].map(opt => (
+              {['Male', 'Female', 'Non-binary', 'Prefer not to say'].map(opt => (
                 <div key={opt}>
                   <label className={`flex items-center p-3 border rounded-lg cursor-pointer hover:bg-gray-50 ${formData.gender === opt ? 'bg-blue-50 border-blue-500 ring-1 ring-blue-500' : ''}`}>
                     <input type="radio" name="gender" value={opt} checked={formData.gender === opt} onChange={() => setFormData({ ...formData, gender: opt })} className="w-4 h-4 text-blue-600" />
                     <span className="ml-3 text-gray-700">{opt}</span>
                   </label>
-                  {opt === 'Prefer to self-describe' && formData.gender === opt && (
-                    <input type="text" placeholder="Please describe" value={formData.genderSelfDescribe} onChange={e => setFormData({ ...formData, genderSelfDescribe: e.target.value })} className="mt-2 ml-8 w-64 px-3 py-2 border rounded-md" />
-                  )}
                 </div>
               ))}
             </div>
