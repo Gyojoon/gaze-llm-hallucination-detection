@@ -8,6 +8,7 @@ import type { Demographics, TrialItem, PostSurvey } from './types.experiment';
 import { getTrialsForParticipant } from './lib/latinSquare.experiment';
 import { createSession, endSession } from './api/session';
 import { submitDemographics, submitTopicSelection, submitPostSurvey } from './api/experiment';
+import { debug } from './lib/logger';
 
 function App() {
   // Always use project flow by default
@@ -23,7 +24,7 @@ function App() {
       try {
         const session = await createSession(participantId, { source: 'project_flow', mode: 'experiment' });
         setSessionId(session.id);
-        console.log('Session created:', session.id);
+        debug('Session created:', session.id);
       } catch (e) {
         console.error('Failed to create session:', e);
       }
@@ -33,12 +34,14 @@ function App() {
   const handleDemographicsComplete = async (d: Demographics) => {
     if (sessionId) {
       try {
-        console.log('Submitting demographics for session:', sessionId);
+        debug('Submitting demographics for session:', sessionId);
+        debug('Demographics data:', d);
         await submitDemographics(sessionId, d as unknown as Record<string, unknown>);
-        console.log('Demographics saved successfully');
+        debug('Demographics saved successfully');
       } catch (e) {
         console.error('Failed to save demographics:', e);
-        alert('Failed to save demographics. Please try again.');
+        const errorMsg = e instanceof Error ? e.message : String(e);
+        alert(`Failed to save demographics: ${errorMsg}`);
       }
     } else {
       console.error('No session ID available when saving demographics');
@@ -51,9 +54,9 @@ function App() {
     setSelectedTopicIds(ids);
     if (sessionId) {
       try {
-        console.log('Submitting topic selection for session:', sessionId);
+        debug('Submitting topic selection for session:', sessionId);
         await submitTopicSelection(sessionId, ids);
-        console.log('Topic selection saved successfully');
+        debug('Topic selection saved successfully');
       } catch (e) {
         console.error('Failed to save topic selection:', e);
         alert('Failed to save topic selection.');
@@ -89,12 +92,11 @@ function App() {
   const handlePostSurveySubmit = async (survey: PostSurvey) => {
     if (sessionId) {
       try {
-        console.log('Submitting post-survey for session:', sessionId);
+        debug('Submitting post-survey for session:', sessionId);
         await submitPostSurvey(sessionId, survey as unknown as Record<string, unknown>);
-        console.log('Post-survey saved successfully');
+        debug('Post-survey saved successfully');
         await endSession(sessionId);
-        console.log('Session ended');
-        console.log('Session ended');
+        debug('Session ended');
         setStep('completed');
       } catch (e) {
         console.error('Failed to save post-survey or end session:', e);

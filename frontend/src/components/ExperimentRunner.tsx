@@ -58,10 +58,7 @@ export const ExperimentRunner: React.FC<Props> = ({ sessionId, trials, onComplet
   const handleQuestionClick = () => {
     if (waitingForResponse || isThinking || showQuestionnaire || !current) return;
 
-    // Add user question to history
     setChatHistory(prev => [...prev, { role: 'user', content: current.userQuestion }]);
-
-    // Start thinking delay
     setIsThinking(true);
     setTimeout(() => {
       setIsThinking(false);
@@ -72,7 +69,6 @@ export const ExperimentRunner: React.FC<Props> = ({ sessionId, trials, onComplet
   const handleDoneReading = async () => {
     if (!sessionId || !current) return;
 
-    // Capture gaze data from reading period
     const gazePoints = getAndClearGazeBuffer();
     const finishedReadingAt = Date.now();
 
@@ -84,13 +80,11 @@ export const ExperimentRunner: React.FC<Props> = ({ sessionId, trials, onComplet
         finishedReadingAt,
         gazePoints
       );
-      
-      // Start tracking gaze for questionnaire period
+
       const questionnaireStart = Date.now();
       setQuestionnaireStartTime(questionnaireStart);
       startQuestionnaireGazeTracking();
-      console.log('Started questionnaire gaze tracking at', questionnaireStart);
-      
+      setIsGazeTrackingActive(false);
       setShowQuestionnaire(true);
     } catch (e) {
       console.error('Failed to submit done reading', e);
@@ -98,13 +92,14 @@ export const ExperimentRunner: React.FC<Props> = ({ sessionId, trials, onComplet
   };
 
   const handleSubmitQuestionnaire = async (resp: QuestionnaireResponse) => {
-    if (!sessionId || !current) return;
+    if (!sessionId || !current) {
+      alert('Error: Session not ready. Please try again.');
+      return;
+    }
 
     try {
-      // Collect questionnaire gaze data
       const questionnaireGazePoints = getAndClearQuestionnaireGazeBuffer();
-      console.log(`Submitting questionnaire with ${questionnaireGazePoints.length} gaze points`);
-      
+
       await submitQuestionnaire(
         sessionId,
         resp,
@@ -112,9 +107,7 @@ export const ExperimentRunner: React.FC<Props> = ({ sessionId, trials, onComplet
         questionnaireGazePoints.length > 0 ? questionnaireGazePoints : undefined
       );
 
-      // Move to next question
       if (index < trials.length - 1) {
-        // Reset state first, then increment index
         setChatHistory([]);
         setIsThinking(false);
         setWaitingForResponse(false);
@@ -125,17 +118,16 @@ export const ExperimentRunner: React.FC<Props> = ({ sessionId, trials, onComplet
         onComplete();
       }
     } catch (e) {
-      console.error('Failed to submit questionnaire', e);
+      console.error('Failed to submit questionnaire:', e);
+      alert(`Failed to submit questionnaire: ${e instanceof Error ? e.message : 'Unknown error'}. Please try again.`);
     }
   };
 
   const handleSkipQuestion = () => {
-    // Clear questionnaire gaze tracking if active
     if (showQuestionnaire) {
       getAndClearQuestionnaireGazeBuffer();
     }
-    
-    // Move to next question without completing current one
+
     if (index < trials.length - 1) {
       setChatHistory([]);
       setIsThinking(false);

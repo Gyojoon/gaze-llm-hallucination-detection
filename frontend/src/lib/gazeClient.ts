@@ -24,7 +24,8 @@ export class GazeClient {
         this.ws = new WebSocket(`${protocol}//${host}/ws/gaze`);
 
         this.ws.onopen = () => {
-            console.log('Gaze WebSocket connected');
+            // Lazy import to avoid circular deps
+            import('./logger').then(({ debug }) => debug('Gaze WebSocket connected'));
             this.isConnected = true;
         };
 
@@ -37,8 +38,8 @@ export class GazeClient {
             }
         };
 
-        this.ws.onclose = () => {
-            console.log('Gaze WebSocket disconnected');
+            this.ws.onclose = () => {
+            import('./logger').then(({ debug }) => debug('Gaze WebSocket disconnected'));
             this.isConnected = false;
             this.ws = null;
         };

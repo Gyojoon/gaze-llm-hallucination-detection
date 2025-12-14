@@ -10,6 +10,7 @@ import {
   startGazeBuffering, 
   getAndClearGazeBuffer
 } from '../api/experiment';
+import { debug } from '../lib/logger';
 import { orderForParticipant } from '../lib/latinSquare';
 import { createSession } from '../api/session';
 
@@ -82,11 +83,6 @@ export const TrialView: React.FC = () => {
       const gazePoints = getAndClearGazeBuffer();
       const finishedReadingAt = Date.now();
 
-      console.log(`[Trial ${current.id}] Done reading at ${finishedReadingAt}`);
-      console.log(`  - Started at: ${typing.startedAt}`);
-      console.log(`  - Reading duration: ${finishedReadingAt - (typing.startedAt ?? 0)}ms`);
-      console.log(`  - Gaze points collected: ${gazePoints.length}`);
-
       // Submit done reading event
       const response = await submitDoneReading(
         sessionId,
@@ -95,8 +91,6 @@ export const TrialView: React.FC = () => {
         finishedReadingAt,
         gazePoints
       );
-
-      console.log('Done reading response:', response);
 
       setReadingDone(true);
     } catch (e: unknown) {
@@ -114,7 +108,7 @@ export const TrialView: React.FC = () => {
       if (!sessionId) throw new Error('No sessionId');
       await submitQuestionnaire(sessionId, resp);
       setSubmitted(true);
-      console.log('Questionnaire submitted', resp);
+      debug('Questionnaire submitted', resp);
       
       // advance to next trial
       setTimeout(() => {

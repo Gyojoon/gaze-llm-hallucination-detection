@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { debug } from '../lib/logger';
 import { QuestionnaireResponse } from '../types';
 
 interface Props {
@@ -16,8 +17,16 @@ export const Questionnaire: React.FC<Props> = ({ trialId, startedAt, finishedRea
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (q1 && q3 && (q1 === 'no' || q2)) {
-      setSubmitting(true);
+    
+    // Validation check
+    if (!q1 || !q3 || (q1 !== 'no' && !q2)) {
+      console.warn('Validation failed:', { q1, q2, q3 });
+      return;
+    }
+
+    setSubmitting(true);
+    
+    try {
       const resp: QuestionnaireResponse = {
         trialId,
         q1_type: q1,
@@ -27,7 +36,14 @@ export const Questionnaire: React.FC<Props> = ({ trialId, startedAt, finishedRea
         finishedReadingAt,
         submittedAt: Date.now()
       };
+      
+      debug('Submitting questionnaire:', resp);
       await onSubmit(resp);
+      debug('Questionnaire onSubmit completed');
+    } catch (error) {
+      console.error('Error in questionnaire submission:', error);
+      alert(`Submission failed: ${error instanceof Error ? error.message : 'Unknown error'}`);
+    } finally {
       setSubmitting(false);
     }
   };

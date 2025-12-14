@@ -1,4 +1,5 @@
 import { QuestionnaireResponse } from '../types';
+import { debug } from '../lib/logger';
 
 const BASE_URL = import.meta.env.VITE_BACKEND_URL ?? 'http://localhost:8002';
 
@@ -107,17 +108,29 @@ export async function submitQuestionnaire(
     questionnaire_gaze_points: questionnaireGazePoints,
   };
 
-  const res = await fetch(`${BASE_URL}/api/experiment/questionnaire`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload),
-  });
-
-  if (!res.ok) {
-    const text = await res.text();
-    throw new Error(`Failed to submit questionnaire: ${res.status} ${text}`);
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  const apiKey = import.meta.env.VITE_PII_API_KEY;
+  if (apiKey) {
+    headers['X-API-Key'] = apiKey;
   }
-  return res.json();
+
+  try {
+    const res = await fetch(`${BASE_URL}/api/experiment/questionnaire`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(payload),
+    });
+
+    if (!res.ok) {
+      const text = await res.text();
+      console.error('Questionnaire submission response:', text);
+      throw new Error(`Failed to submit questionnaire: ${res.status} ${text}`);
+    }
+    return res.json();
+  } catch (error) {
+    console.error('Questionnaire submission error:', error);
+    throw error;
+  }
 }
 
 /**
@@ -185,25 +198,49 @@ export async function exportUserGazeData(sessionId: number) {
  * Submit demographics
  */
 export async function submitDemographics(sessionId: number, demographics: Record<string, unknown>) {
-  const payload = {
+  // Validate and convert age to number
+  let age = demographics.age;
+  if (typeof age === 'string') {
+    age = age ? parseInt(age, 10) : undefined;
+  }
+  if (typeof age !== 'number' || isNaN(age)) {
+    throw new Error('Age must be a valid number');
+  }
+
+  // Build payload with proper null/undefined handling
+  const payload: Record<string, unknown> = {
     session_id: sessionId,
-    age: demographics.age,
+    age,
     gender: demographics.gender,
     education: demographics.education,
-    education_other: demographics.educationOther,
     field_of_study: demographics.fieldOfStudy,
-    field_of_study_other: demographics.fieldOfStudyOther,
     english_proficiency: demographics.englishProficiency,
     llm_usage_frequency: demographics.llmUsageFrequency,
     ai_trust: demographics.aiTrust,
     ai_hallucination_experience: demographics.aiHallucinationExperience,
     vision_conditions: demographics.visionConditions,
-    vision_condition_other: demographics.visionConditionOther,
     privacy_consent: demographics.privacyConsent,
     share_data_consent: demographics.shareDataConsent,
     signature: demographics.signature,
     consent_date: demographics.consentDate,
   };
+
+  // Add optional fields only if they have values
+  const optionalFields = {
+    education_other: demographics.educationOther,
+    field_of_study_other: demographics.fieldOfStudyOther,
+    vision_condition_other: demographics.visionConditionOther,
+  };
+
+  for (const [key, value] of Object.entries(optionalFields)) {
+    if (value && value !== '') {
+      payload[key] = value;
+    } else {
+      payload[key] = null;
+    }
+  }
+
+  debug('Demographics payload being sent:', JSON.stringify(payload, null, 2));
 
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
   const apiKey = import.meta.env.VITE_PII_API_KEY;
@@ -219,6 +256,7 @@ export async function submitDemographics(sessionId: number, demographics: Record
 
   if (!res.ok) {
     const text = await res.text();
+    console.error('Demographics submission response:', text);
     throw new Error(`Failed to submit demographics: ${res.status} ${text}`);
   }
   return res.json();

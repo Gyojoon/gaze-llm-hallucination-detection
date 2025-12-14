@@ -342,83 +342,87 @@ def submit_questionnaire(
     Creates a record bound to the current or provided session_id.
     Also stores questionnaire gaze data if provided.
     """
-    session = db_service.get_session_by_id(db, request.session_id)
-    if not session:
-        raise HTTPException(status_code=404, detail="Session not found")
+    try:
+        logger.info(f"Received questionnaire submission for session {request.session_id}, trial {request.trial_id}")
+        session = db_service.get_session_by_id(db, request.session_id)
+        if not session:
+            raise HTTPException(status_code=404, detail="Session not found")
 
-    # Normalize extent to None when user reports no hallucination
-    q2_extent = None if request.q1_type == "no" else request.q2_extent
+        # Normalize extent to None when user reports no hallucination
+        q2_extent = None if request.q1_type == "no" else request.q2_extent
 
-    record = QuestionnaireModel(
-        session_id=request.session_id,
-        trial_id=request.trial_id,
-        q1_type=request.q1_type,
-        q2_extent=q2_extent,
-        q3_confidence=request.q3_confidence,
-        started_at_ms=request.started_at_ms,
-        finished_reading_at_ms=request.finished_reading_at_ms,
-        submitted_at_ms=request.submitted_at_ms,
-    )
-
-    questionnaire_gaze = None
-    if (
-        request.questionnaire_start_time_ms is not None
-        and request.submitted_at_ms is not None
-        and request.questionnaire_gaze_points is not None
-    ):
-        gaze_points = request.questionnaire_gaze_points
-        duration_ms = request.submitted_at_ms - request.questionnaire_start_time_ms
-
-        valid_points = [p for p in gaze_points if p.get("x") is not None and p.get("y") is not None]
-        total_samples = len(gaze_points)
-        valid_samples = len(valid_points)
-        missing_percentage = (total_samples - valid_samples) / total_samples if total_samples > 0 else 1.0
-
-        if valid_points:
-            x_vals = [p["x"] for p in valid_points]
-            y_vals = [p["y"] for p in valid_points]
-            mean_x = float(np.mean(x_vals))
-            mean_y = float(np.mean(y_vals))
-            std_x = float(np.std(x_vals))
-            std_y = float(np.std(y_vals))
-        else:
-            mean_x = mean_y = std_x = std_y = None
-
-        questionnaire_gaze = QuestionnaireGazeData(
+        record = QuestionnaireModel(
             session_id=request.session_id,
             trial_id=request.trial_id,
-            questionnaire_start_time=request.questionnaire_start_time_ms * 1000,  # convert to microseconds
-            questionnaire_end_time=request.submitted_at_ms * 1000,  # convert to microseconds
-            questionnaire_duration_ms=duration_ms,
-            raw_gaze_count=len(gaze_points),
-            total_samples=total_samples,
-            valid_samples=valid_samples,
-            missing_percentage=missing_percentage,
-            mean_x=mean_x,
-            mean_y=mean_y,
-            std_x=std_x,
-            std_y=std_y,
+            q1_type=request.q1_type,
+            q2_extent=q2_extent,
+            q3_confidence=request.q3_confidence,
+            started_at_ms=request.started_at_ms,
+            finished_reading_at_ms=request.finished_reading_at_ms,
+            submitted_at_ms=request.submitted_at_ms,
         )
 
-    try:
+        questionnaire_gaze = None
+        if (
+            request.questionnaire_start_time_ms is not None
+            and request.submitted_at_ms is not None
+            and request.questionnaire_gaze_points is not None
+        ):
+            gaze_points = request.questionnaire_gaze_points
+            duration_ms = request.submitted_at_ms - request.questionnaire_start_time_ms
+
+            valid_points = [p for p in gaze_points if p.get("x") is not None and p.get("y") is not None]
+            total_samples = len(gaze_points)
+            valid_samples = len(valid_points)
+            missing_percentage = (total_samples - valid_samples) / total_samples if total_samples > 0 else 1.0
+
+            if valid_points:
+                x_vals = [p["x"] for p in valid_points]
+                y_vals = [p["y"] for p in valid_points]
+                mean_x = float(np.mean(x_vals))
+                mean_y = float(np.mean(y_vals))
+                std_x = float(np.std(x_vals))
+                std_y = float(np.std(y_vals))
+            else:
+                mean_x = mean_y = std_x = std_y = None
+
+            questionnaire_gaze = QuestionnaireGazeData(
+                session_id=request.session_id,
+                trial_id=request.trial_id,
+                questionnaire_start_time=request.questionnaire_start_time_ms * 1000,  # convert to microseconds
+                questionnaire_end_time=request.submitted_at_ms * 1000,  # convert to microseconds
+                questionnaire_duration_ms=duration_ms,
+                raw_gaze_count=len(gaze_points),
+                total_samples=total_samples,
+                valid_samples=valid_samples,
+                missing_percentage=missing_percentage,
+                mean_x=mean_x,
+                mean_y=mean_y,
+                std_x=std_x,
+                std_y=std_y,
+            )
+
         db.add(record)
         if questionnaire_gaze:
             db.add(questionnaire_gaze)
         db.commit()
-    except Exception:
-        db.rollback()
-        raise
-    db.refresh(record)
-    if questionnaire_gaze:
-        db.refresh(questionnaire_gaze)
-        logger.info(
-            "Questionnaire gaze data saved for trial %s: %d points, %.0fms duration",
-            request.trial_id,
-            len(request.questionnaire_gaze_points),
-            questionnaire_gaze.questionnaire_duration_ms,
-        )
+        db.refresh(record)
+        if questionnaire_gaze:
+            db.refresh(questionnaire_gaze)
+            logger.info(
+                "Questionnaire gaze data saved for trial %s: %d points, %.0fms duration",
+                request.trial_id,
+                len(request.questionnaire_gaze_points),
+                questionnaire_gaze.questionnaire_duration_ms,
+            )
 
-    return {"id": record.id, "message": "Questionnaire saved"}
+        logger.info(f"Questionnaire saved successfully for session {request.session_id}, trial {request.trial_id}")
+        return {"id": record.id, "message": "Questionnaire saved"}
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error saving questionnaire: {str(e)}", exc_info=True)
+        raise HTTPException(status_code=500, detail=f"Error saving questionnaire: {str(e)}")
 
 
 @router.post("/experiment/demographics", dependencies=[Depends(require_pii_api_key)])
@@ -427,31 +431,37 @@ def submit_demographics(
     db: Session = Depends(get_db)
 ):
     """Persist participant demographics (normalized table)."""
-    logger.info(f"Received demographics submission for session {request.session_id}")
-    session = db_service.get_session_by_id(db, request.session_id)
-    if not session:
-        raise HTTPException(status_code=404, detail="Session not found")
+    try:
+        logger.info(f"Received demographics submission for session {request.session_id}")
+        session = db_service.get_session_by_id(db, request.session_id)
+        if not session:
+            raise HTTPException(status_code=404, detail="Session not found")
 
-    # Upsert into normalized table
-    existing = db.query(DemographicsModel).filter_by(session_id=request.session_id).first()
-    payload = request.model_dump(exclude={"session_id"})
-    if existing:
-        for k, v in payload.items():
-            setattr(existing, k, v)
-        db.commit()
-        db.refresh(existing)
-        logger.info(f"Demographics updated for session {request.session_id}")
-        return {"message": "Demographics updated", "id": existing.id}
-    else:
-        record = DemographicsModel(
-            session_id=request.session_id,
-            **payload
-        )
-        db.add(record)
-        db.commit()
-        db.refresh(record)
-        logger.info(f"Demographics saved successfully for session {request.session_id}")
-        return {"message": "Demographics saved", "id": record.id}
+        # Upsert into normalized table
+        existing = db.query(DemographicsModel).filter_by(session_id=request.session_id).first()
+        payload = request.model_dump(exclude={"session_id"})
+        if existing:
+            for k, v in payload.items():
+                setattr(existing, k, v)
+            db.commit()
+            db.refresh(existing)
+            logger.info(f"Demographics updated for session {request.session_id}")
+            return {"message": "Demographics updated", "id": existing.id}
+        else:
+            record = DemographicsModel(
+                session_id=request.session_id,
+                **payload
+            )
+            db.add(record)
+            db.commit()
+            db.refresh(record)
+            logger.info(f"Demographics saved successfully for session {request.session_id}")
+            return {"message": "Demographics saved", "id": record.id}
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error saving demographics: {str(e)}", exc_info=True)
+        raise HTTPException(status_code=500, detail=f"Error saving demographics: {str(e)}")
 
 
 @router.post("/experiment/topic_selection", dependencies=[Depends(require_pii_api_key)])

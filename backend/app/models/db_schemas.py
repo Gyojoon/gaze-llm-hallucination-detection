@@ -105,7 +105,7 @@ class QuestionnaireSubmitRequest(BaseModel):
     submitted_at_ms: Optional[float] = None
     # Questionnaire gaze data
     questionnaire_start_time_ms: Optional[float] = None
-    questionnaire_gaze_points: Optional[list] = None
+    questionnaire_gaze_points: Optional[List[dict]] = None
 
 
 class DemographicsSubmitRequest(BaseModel):
