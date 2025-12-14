@@ -247,27 +247,6 @@ export const IntroView: React.FC<Props> = ({ onComplete, onSkip }) => {
                 />
                 <span className="text-gray-700">I consent to having my anonymized data shared with other researchers for future academic studies</span>
               </label>
-
-              <div className="space-y-2">
-                <label className="flex items-start gap-3 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={formData.summaryConsent}
-                    onChange={(e) => setFormData({ ...formData, summaryConsent: e.target.checked })}
-                    className="mt-1 w-5 h-5 text-blue-600 rounded focus:ring-blue-500 border-gray-300"
-                  />
-                  <span className="text-gray-700">I would like to receive a summary of the research findings when the study is complete</span>
-                </label>
-                {formData.summaryConsent && (
-                  <input
-                    type="email"
-                    placeholder="Email address"
-                    value={formData.summaryEmail}
-                    onChange={(e) => setFormData({ ...formData, summaryEmail: e.target.value })}
-                    className="ml-8 w-64 px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 outline-none"
-                  />
-                )}
-              </div>
             </div>
           </div>
 

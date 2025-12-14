@@ -28,7 +28,6 @@ def main():
     print("\n" + "=" * 60)
     print("RECENT RECORDS")
     print("=" * 60)
-    
     # Show sessions
     with database.session_scope() as session:
         result = session.execute(text("SELECT id, session_id, participant_id, start_time FROM sessions ORDER BY id DESC LIMIT 5"))
