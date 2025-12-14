@@ -23,8 +23,8 @@ export function useTypingAnswer(fullText: string) {
   }, [fullText]);
 
   useEffect(() => {
-    // Only initialize if we haven't started yet
-    if (started || done) return;
+    // Only initialize if we haven't started yet and have text to render
+    if (started || done || !fullTextRef.current) return;
 
     // Compute delay once per fullText
     if (delayRef.current === null) {
@@ -48,7 +48,8 @@ export function useTypingAnswer(fullText: string) {
           setDone(true);
         }
       };
-      tick();
+      // Ensure no characters render during the initial delay; first tick happens after an extra tick interval.
+      setTimeout(tick, experimentConfig.typing.tickMs);
     }, delay);
 
     return () => {

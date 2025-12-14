@@ -38,7 +38,8 @@ export const ExperimentRunner: React.FC<Props> = ({ sessionId, trials, onComplet
   const [isGazeTrackingActive, setIsGazeTrackingActive] = useState(false);
 
   const current = trials[index];
-  const typing = useTypingAnswer(current?.aiAnswer ?? '');
+  // Delay typing start until we actually show the assistant response to avoid pre-generating during the "Thinking" phase.
+  const typing = useTypingAnswer(waitingForResponse ? current?.aiAnswer ?? '' : '');
 
   // Start gaze buffering when typing starts and enable gaze overlay
   useEffect(() => {
