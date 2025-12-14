@@ -84,11 +84,11 @@ export const PostExperimentView: React.FC<Props> = ({ onSubmit, onSkip }) => {
             </div>
 
             <div className="space-y-8">
-                {renderLikertQuestion('instructionClarity', '3a. I found the experiment instructions easy to follow.', likertOptions)}
-                {renderLikertQuestion('equipmentComfort', '3b. I found the eye-tracking equipment uncomfortable or distracting.', likertOptions)}
-                {renderLikertQuestion('taskFlow', '3c. The flow of the tasks felt logical and well-organized.', likertOptions)}
-                {renderLikertQuestion('taskConfidence', '3d. I felt confident knowing what I had to do during the study.', likertOptions)}
-                {renderLikertQuestion('cognitiveLoad', '4. How mentally demanding did you find the task of detecting inaccurate information?', cognitiveOptions)}
+                {renderLikertQuestion('instructionClarity', '1. I found the experiment instructions easy to follow.', likertOptions)}
+                {renderLikertQuestion('equipmentComfort', '2. I found the eye-tracking equipment uncomfortable or distracting.', likertOptions)}
+                {renderLikertQuestion('taskFlow', '3. The flow of the tasks felt logical and well-organized.', likertOptions)}
+                {renderLikertQuestion('taskConfidence', '4. I felt confident knowing what I had to do during the study.', likertOptions)}
+                {renderLikertQuestion('cognitiveLoad', '5. How mentally demanding did you find the task of detecting inaccurate information?', cognitiveOptions)}
 
                 <div className="bg-white p-6 rounded-xl border border-gray-200 shadow-sm">
                     <label className="block text-lg font-medium text-gray-800 mb-4">
