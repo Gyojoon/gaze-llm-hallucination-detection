@@ -352,9 +352,9 @@ def submit_questionnaire(
     record = QuestionnaireModel(
         session_id=request.session_id,
         trial_id=request.trial_id,
-        q1_contains_errors=request.q1_type,  # Map new field to DB column
-        q2_confidence=request.q3_confidence,  # Map q3_confidence to q2_confidence column
-        q3_extent=q2_extent,  # Map q2_extent to q3_extent column
+        q1_type=request.q1_type,
+        q2_extent=q2_extent,
+        q3_confidence=request.q3_confidence,
         started_at_ms=request.started_at_ms,
         finished_reading_at_ms=request.finished_reading_at_ms,
         submitted_at_ms=request.submitted_at_ms,

@@ -201,15 +201,19 @@ export async function submitDemographics(sessionId: number, demographics: Record
     vision_condition_other: demographics.visionConditionOther,
     privacy_consent: demographics.privacyConsent,
     share_data_consent: demographics.shareDataConsent,
-    summary_consent: demographics.summaryConsent,
-    summary_email: demographics.summaryEmail,
     signature: demographics.signature,
     consent_date: demographics.consentDate,
   };
 
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  const apiKey = import.meta.env.VITE_PII_API_KEY;
+  if (apiKey) {
+    headers['X-API-Key'] = apiKey;
+  }
+
   const res = await fetch(`${BASE_URL}/api/experiment/demographics`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers,
     body: JSON.stringify(payload),
   });
 
@@ -229,9 +233,15 @@ export async function submitTopicSelection(sessionId: number, selectedTopicIds: 
     selected_topic_ids: selectedTopicIds,
   };
 
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  const apiKey = import.meta.env.VITE_PII_API_KEY;
+  if (apiKey) {
+    headers['X-API-Key'] = apiKey;
+  }
+
   const res = await fetch(`${BASE_URL}/api/experiment/topic_selection`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers,
     body: JSON.stringify(payload),
   });
 
@@ -256,9 +266,15 @@ export async function submitPostSurvey(sessionId: number, survey: Record<string,
     comments: survey.comments,
   };
 
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  const apiKey = import.meta.env.VITE_PII_API_KEY;
+  if (apiKey) {
+    headers['X-API-Key'] = apiKey;
+  }
+
   const res = await fetch(`${BASE_URL}/api/experiment/post_survey`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers,
     body: JSON.stringify(payload),
   });
 

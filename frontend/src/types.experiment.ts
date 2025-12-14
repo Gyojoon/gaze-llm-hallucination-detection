@@ -45,8 +45,6 @@ export interface Demographics {
   // Privacy Consent
   privacyConsent: boolean; // Confirms all mandatory checkboxes
   shareDataConsent: boolean;
-  summaryConsent: boolean;
-  summaryEmail?: string;
   signature: string;
   consentDate: string;
 }

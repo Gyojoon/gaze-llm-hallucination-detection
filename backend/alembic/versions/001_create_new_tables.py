@@ -1,6 +1,6 @@
-"""add questionnaire gaze and survey tables and widen questionnaire columns
+"""Add questionnaire gaze and survey tables
 
-Revision ID: 20241213_add_questionnaire_gaze_and_surveys
+Revision ID: 001
 Revises: None
 Create Date: 2025-12-13
 """
@@ -9,27 +9,16 @@ from alembic import op
 import sqlalchemy as sa
 
 # revision identifiers, used by Alembic.
-revision = "20241213_add_questionnaire_gaze_and_surveys"
+revision = "001"
 down_revision = None
 branch_labels = None
 depends_on = None
 
 
 def upgrade() -> None:
-    # Widen existing questionnaire columns (use batch to support SQLite)
-    with op.batch_alter_table("questionnaire_responses", recreate="always") as batch_op:
-        batch_op.alter_column(
-            "q1_contains_errors",
-            existing_type=sa.String(length=10),
-            type_=sa.String(length=50),
-            existing_nullable=False,
-        )
-        batch_op.alter_column(
-            "q3_extent",
-            existing_type=sa.String(length=30),
-            type_=sa.String(length=50),
-            existing_nullable=True,
-        )
+    # Note: questionnaire_responses table already exists in production with old column names
+    # We're not altering it here to avoid conflicts
+    # New tables are created with correct schema names
 
     # New table: questionnaire_gaze_data
     op.create_table(
@@ -40,7 +29,7 @@ def upgrade() -> None:
         sa.Column("questionnaire_start_time", sa.Float(), nullable=False),
         sa.Column("questionnaire_end_time", sa.Float(), nullable=False),
         sa.Column("questionnaire_duration_ms", sa.Float(), nullable=False),
-        sa.Column("raw_gaze_count", sa.Integer(), nullable=False, default=0),
+        sa.Column("raw_gaze_count", sa.Integer(), nullable=False, server_default="0"),
         sa.Column("total_samples", sa.Integer(), nullable=False),
         sa.Column("valid_samples", sa.Integer(), nullable=False),
         sa.Column("missing_percentage", sa.Float(), nullable=False),
@@ -61,9 +50,8 @@ def upgrade() -> None:
         "demographics",
         sa.Column("id", sa.Integer(), primary_key=True, index=True),
         sa.Column("session_id", sa.Integer(), sa.ForeignKey("sessions.id", ondelete="CASCADE"), nullable=False, unique=True, index=True),
-        sa.Column("age_range", sa.String(length=50), nullable=False),
+        sa.Column("age", sa.Integer(), nullable=False),
         sa.Column("gender", sa.String(length=50), nullable=False),
-        sa.Column("gender_self_describe", sa.String(length=200)),
         sa.Column("education", sa.String(length=100), nullable=False),
         sa.Column("education_other", sa.String(length=200)),
         sa.Column("field_of_study", sa.String(length=100), nullable=False),
@@ -76,8 +64,8 @@ def upgrade() -> None:
         sa.Column("vision_condition_other", sa.String(length=200)),
         sa.Column("privacy_consent", sa.Boolean(), nullable=False),
         sa.Column("share_data_consent", sa.Boolean(), nullable=False),
-        sa.Column("summary_consent", sa.Boolean(), nullable=False),
-        sa.Column("summary_email", sa.String(length=200)),
+        sa.Column("summary_consent", sa.Boolean(), nullable=True),
+        sa.Column("summary_email", sa.String(length=200), nullable=True),
         sa.Column("signature", sa.String(length=200), nullable=False),
         sa.Column("consent_date", sa.String(length=50), nullable=False),
         sa.Column("created_at", sa.DateTime(), nullable=False, server_default=sa.func.now()),
@@ -137,17 +125,3 @@ def downgrade() -> None:
 
     op.drop_index("idx_questionnaire_gaze_session_trial", table_name="questionnaire_gaze_data")
     op.drop_table("questionnaire_gaze_data")
-
-    with op.batch_alter_table("questionnaire_responses", recreate="always") as batch_op:
-        batch_op.alter_column(
-            "q3_extent",
-            existing_type=sa.String(length=50),
-            type_=sa.String(length=30),
-            existing_nullable=True,
-        )
-        batch_op.alter_column(
-            "q1_contains_errors",
-            existing_type=sa.String(length=50),
-            type_=sa.String(length=10),
-            existing_nullable=False,
-        )

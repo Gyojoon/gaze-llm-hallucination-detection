@@ -192,10 +192,12 @@ class QuestionnaireResponse(Base):
     timestamp = Column(DateTime, default=datetime.utcnow, nullable=False, index=True)
 
     trial_id = Column(String(100), nullable=False, index=True)
-    # Allow detailed labels like "factual_incorrectness"
-    q1_contains_errors = Column(String(50), nullable=False)  # yes|no|unsure|factual_incorrectness|...
-    q2_confidence = Column(Integer, nullable=False)  # 1..5
-    q3_extent = Column(String(50))  # optional categorical (e.g., about_half)
+    # Q1: Hallucination Type
+    q1_type = Column(String(50), nullable=False)  # 'no' | 'factual_incorrectness' | 'invention' | 'irrelevant_output' | 'logical_contradiction'
+    # Q2: Extent of Hallucination
+    q2_extent = Column(String(50))  # 'small_detail' | 'some_parts' | 'about_half' | 'most_of_it' | 'almost_everything' | null (if Q1 is 'no')
+    # Q3: Confidence
+    q3_confidence = Column(Integer, nullable=False)  # 1..5
 
     started_at_ms = Column(Float)
     finished_reading_at_ms = Column(Float)
@@ -472,8 +474,8 @@ class Demographics(Base):
     vision_condition_other = Column(String(200))
     privacy_consent = Column(Boolean, nullable=False)
     share_data_consent = Column(Boolean, nullable=False)
-    summary_consent = Column(Boolean, nullable=False)
-    summary_email = Column(String(200))
+    summary_consent = Column(Boolean, nullable=True)
+    summary_email = Column(String(200), nullable=True)
     signature = Column(String(200), nullable=False)
     consent_date = Column(String(50), nullable=False)
 

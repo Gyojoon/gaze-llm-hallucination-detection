@@ -24,8 +24,6 @@ export const IntroView: React.FC<Props> = ({ onComplete, onSkip }) => {
     visionConditionOther: '',
     privacyConsent: false,
     shareDataConsent: false,
-    summaryConsent: false,
-    summaryEmail: '',
     signature: '',
     consentDate: new Date().toISOString().split('T')[0]
   });

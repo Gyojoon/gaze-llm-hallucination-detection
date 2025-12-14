@@ -124,7 +124,7 @@ class DemographicsSubmitRequest(BaseModel):
     vision_condition_other: Optional[str] = None
     privacy_consent: bool
     share_data_consent: bool
-    summary_consent: bool
+    summary_consent: Optional[bool] = None
     summary_email: Optional[str] = None
     signature: str
     consent_date: str
