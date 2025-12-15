@@ -50,10 +50,10 @@ export const Questionnaire: React.FC<Props> = ({ trialId, startedAt, finishedRea
 
   const q1Options: { value: QuestionnaireResponse['q1_type']; label: string }[] = [
     { value: 'no', label: 'No' },
-    { value: 'factual_incorrectness', label: 'Factual Incorrectness' },
-    { value: 'invention', label: 'Invention' },
-    { value: 'irrelevant_output', label: 'Irrelevant Output' },
-    { value: 'logical_contradiction', label: 'Logical Contradiction' },
+    { value: 'factual_incorrectness', label: 'Yes, Factual Incorrectness' },
+    { value: 'invention', label: 'Yes, Invention' },
+    { value: 'irrelevant_output', label: 'Yes, Irrelevant Output' },
+    { value: 'logical_contradiction', label: 'Yes, Logical Contradiction' },
   ];
 
   const q2Options: { value: NonNullable<QuestionnaireResponse['q2_extent']>; label: string }[] = [
