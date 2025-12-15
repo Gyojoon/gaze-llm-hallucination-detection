@@ -21,6 +21,9 @@ CONSENT_DATABASE_URL = os.getenv("CONSENT_DATABASE_URL")
 if not CONSENT_DATABASE_URL:
     raise ValueError("CONSENT_DATABASE_URL must be set in .env file for consent data storage")
 
+# Tobii Pro SDK License Configuration
+TOBII_LICENSE_KEY = os.getenv("TOBII_LICENSE_KEY")
+
 # Mocking the LLM Response: using a hardcoded text instead of actual LLM call
 MOCK_LLM_RESPONSE = False
 

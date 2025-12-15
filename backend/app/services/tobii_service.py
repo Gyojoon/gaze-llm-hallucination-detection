@@ -28,6 +28,8 @@ except ImportError:
     tr = None
     logger.warning("tobii_research module not found. Eye tracking will not work.")
 
+from app.config.settings import TOBII_LICENSE_KEY
+
 class TobiiService:
     def __init__(self):
         self.eye_tracker = None
@@ -55,6 +57,14 @@ class TobiiService:
         if tr is None:
             logger.error("Tobii SDK not loaded. Cannot initialize eye tracker.")
             return
+
+        # Apply license key if provided
+        if TOBII_LICENSE_KEY and TOBII_LICENSE_KEY != "YOUR_LICENSE_KEY_HERE":
+            try:
+                tr.apply_licenses([tr.LicenseKey(TOBII_LICENSE_KEY)])
+                logger.info("Tobii Pro SDK license applied successfully")
+            except Exception as e:
+                logger.warning(f"Failed to apply Tobii license: {e}")
 
         logger.info(f"Tobii SDK version: {tr.__version__}")
         logger.info("Searching for eye trackers...")
