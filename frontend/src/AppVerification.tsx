@@ -3,6 +3,7 @@ import { TextDisplay, TextDisplayHandle } from './components/TextDisplay';
 import { EvidencePanel } from './components/EvidencePanel';
 import { Header } from './components/Header';
 import { GazeCursor, GazeCursorHandle } from './components/GazeCursor';
+import { ConnectionStatus } from './components/ConnectionStatus';
 import { generateText, verifySpan, VerifySpanResponse, getConfig, getEyeTrackerStatus, createSession, endSession, postGazeEvents, GazeEventIn } from './api/client';
 import { gazeClient, GazeData } from './lib/gazeClient';
 
@@ -294,6 +295,7 @@ function AppVerification() {
             {isTracking && (
                 <GazeCursor ref={gazeCursorRef} />
             )}
+            <ConnectionStatus />
         </div>
     );
 }

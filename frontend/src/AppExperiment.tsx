@@ -4,6 +4,7 @@ import { TopicSelectionView } from './components/TopicSelectionView';
 import { PostExperimentView } from './components/PostExperimentView';
 import { CompletionView } from './components/CompletionView';
 import { ExperimentRunner } from './components/ExperimentRunner';
+import { ConnectionStatus } from './components/ConnectionStatus';
 import type { Demographics, TrialItem, PostSurvey } from './types.experiment';
 import { getTrialsForParticipant } from './lib/latinSquare.experiment';
 import { createSession, endSession } from './api/session';
@@ -110,6 +111,7 @@ function App() {
 
   return (
     <div className="min-h-screen bg-gray-50 text-gray-900">
+      <ConnectionStatus />
       {step === 'intro' && (
         <IntroView onComplete={handleDemographicsComplete} onSkip={handleSkipToNext} />
       )}

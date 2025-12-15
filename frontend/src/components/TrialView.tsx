@@ -84,7 +84,7 @@ export const TrialView: React.FC = () => {
       const finishedReadingAt = Date.now();
 
       // Submit done reading event
-      const response = await submitDoneReading(
+      await submitDoneReading(
         sessionId,
         current.id,
         typing.startedAt ?? 0,
