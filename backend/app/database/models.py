@@ -475,8 +475,6 @@ class Demographics(Base):
     privacy_consent = Column(Boolean, nullable=False)
     share_data_consent = Column(Boolean, nullable=False)
     summary_consent = Column(Boolean, nullable=True)
-    summary_email = Column(String(200), nullable=True)
-    signature = Column(String(200), nullable=False)
     consent_date = Column(String(50), nullable=False)
 
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)

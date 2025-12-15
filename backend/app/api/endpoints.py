@@ -22,7 +22,8 @@ from app.models.db_schemas import (
 from app.services.gemini_service import gemini_service
 from app.services.tobii_service import tobii_service
 from app.services.preprocessing_service import PreprocessingService
-from app.database.database import get_db
+from app.database.database import get_db, get_consent_db
+from app.database.consent_models import ConsentSignature
 from app.database.service import db_service
 from app.database.models import (
     GazeEvent, Verification, GazeMetrics, Session as SessionModel,
@@ -428,7 +429,8 @@ def submit_questionnaire(
 @router.post("/experiment/demographics", dependencies=[Depends(require_pii_api_key)])
 def submit_demographics(
     request: DemographicsSubmitRequest,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    consent_db: Session = Depends(get_consent_db),
 ):
     """Persist participant demographics (normalized table)."""
     try:
@@ -437,9 +439,17 @@ def submit_demographics(
         if not session:
             raise HTTPException(status_code=404, detail="Session not found")
 
-        # Upsert into normalized table
+        # First: upsert signature into consent database (separate DB)
+        existing_sig = consent_db.query(ConsentSignature).filter_by(session_id=request.session_id).first()
+        if existing_sig:
+            existing_sig.signature = request.signature
+        else:
+            consent_db.add(ConsentSignature(session_id=request.session_id, signature=request.signature))
+        consent_db.commit()
+
+        # Upsert demographics into main database (without signature/summary_email)
         existing = db.query(DemographicsModel).filter_by(session_id=request.session_id).first()
-        payload = request.model_dump(exclude={"session_id"})
+        payload = request.model_dump(exclude={"session_id", "signature", "summary_email"})
         if existing:
             for k, v in payload.items():
                 setattr(existing, k, v)

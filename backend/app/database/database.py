@@ -5,13 +5,17 @@ from pathlib import Path
 import logging
 
 from app.database.models import Base
-from app.config.settings import DATABASE_URL
+from app.database.consent_models import ConsentBase
+from app.config.settings import DATABASE_URL, CONSENT_DATABASE_URL
 
 logger = logging.getLogger(__name__)
 
 
 class Database:
-    """Database connection and session manager."""
+    """Database connection and session manager.
+    
+    Manages the main database for experiment data.
+    """
     
     def __init__(self, database_url: str = None):
         """Initialize database connection.
@@ -86,8 +90,56 @@ class Database:
             logger.info("Database connections closed")
 
 
-# Global database instance
+class ConsentDatabase:
+    """Separate database connection for consent signatures (PII)."""
+
+    def __init__(self, database_url: str = None):
+        self.database_url = database_url or CONSENT_DATABASE_URL
+        self.engine = None
+        self.SessionLocal = None
+
+    def initialize(self):
+        logger.info("Initializing consent database connection (Supabase pooler)...")
+        self.engine = create_engine(
+            self.database_url,
+            pool_pre_ping=True,
+            echo=False,
+        )
+        self.SessionLocal = sessionmaker(
+            autocommit=False,
+            autoflush=False,
+            bind=self.engine,
+        )
+        ConsentBase.metadata.create_all(bind=self.engine)
+        logger.info("Consent database tables ready")
+
+    def get_session(self) -> SQLSession:
+        if not self.SessionLocal:
+            raise RuntimeError("Consent database not initialized. Call initialize() first.")
+        return self.SessionLocal()
+
+    @contextmanager
+    def session_scope(self):
+        session = self.get_session()
+        try:
+            yield session
+            session.commit()
+        except Exception as e:
+            session.rollback()
+            logger.error(f"Consent DB error: {e}")
+            raise
+        finally:
+            session.close()
+
+    def close(self):
+        if self.engine:
+            self.engine.dispose()
+            logger.info("Consent database connections closed")
+
+
+# Global database instances
 database = Database()
+consent_database = ConsentDatabase()
 
 
 def get_db():
@@ -97,6 +149,15 @@ def get_db():
         SQLAlchemy Session
     """
     db = database.get_session()
+    try:
+        yield db
+    finally:
+        db.close()
+
+
+def get_consent_db():
+    """FastAPI dependency to get a consent DB session."""
+    db = consent_database.get_session()
     try:
         yield db
     finally:

@@ -15,6 +15,12 @@ DATABASE_DIR = Path(__file__).parent.parent.parent / "data"
 DATABASE_DIR.mkdir(exist_ok=True)
 DATABASE_URL = os.getenv("DATABASE_URL", f"sqlite:///{DATABASE_DIR}/gaze_data.db")
 
+# Consent Database Configuration (separate for data privacy)
+# Must be set in .env - no default provided for security
+CONSENT_DATABASE_URL = os.getenv("CONSENT_DATABASE_URL")
+if not CONSENT_DATABASE_URL:
+    raise ValueError("CONSENT_DATABASE_URL must be set in .env file for consent data storage")
+
 # Mocking the LLM Response: using a hardcoded text instead of actual LLM call
 MOCK_LLM_RESPONSE = False
 
