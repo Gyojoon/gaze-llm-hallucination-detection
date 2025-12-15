@@ -82,7 +82,7 @@ export const IntroView: React.FC<Props> = ({ onComplete, onSkip }) => {
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
             </svg>
           </div>
-          <h1 className="text-5xl font-bold text-white mb-6 tracking-tight">Gaze & Hallucination</h1>
+          <h1 className="text-5xl font-bold text-white mb-6 tracking-tight">Gaze & LLM</h1>
           <p className="text-xl text-blue-100 mb-12 leading-relaxed max-w-2xl mx-auto">
             We are conducting a research experiment to observe how people read and interact with AI-generated content.
             We will be tracking your <span className="font-bold text-white">eye movements</span>.
