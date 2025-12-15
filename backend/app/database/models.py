@@ -496,10 +496,10 @@ class PostSurvey(Base):
     id = Column(Integer, primary_key=True, index=True)
     session_id = Column(Integer, ForeignKey("sessions.id", ondelete="CASCADE"), nullable=False, index=True, unique=True)
 
-    instruction_clarity = Column(String(20), nullable=False)
-    equipment_comfort = Column(String(20), nullable=False)
-    task_flow = Column(String(20), nullable=False)
-    task_confidence = Column(String(20), nullable=False)
+    instruction_clarity = Column(String(40), nullable=False)
+    equipment_comfort = Column(String(40), nullable=False)
+    task_flow = Column(String(40), nullable=False)
+    task_confidence = Column(String(40), nullable=False)
     cognitive_load = Column(String(50), nullable=False)
     comments = Column(Text)
 
