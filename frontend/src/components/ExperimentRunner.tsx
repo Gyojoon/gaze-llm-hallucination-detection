@@ -154,13 +154,6 @@ export const ExperimentRunner: React.FC<Props> = ({ sessionId, trials, onComplet
       <div className="flex items-center justify-between mb-4 shrink-0">
         <h1 className="text-xl font-bold text-gray-800">Research Experiment</h1>
         <div className="flex items-center gap-4">
-          <button
-            onClick={handleSkipQuestion}
-            className="px-4 py-2 bg-orange-500 text-white rounded-lg font-medium hover:bg-orange-600 transition-colors text-sm"
-            title="Skip to next question"
-          >
-            Skip
-          </button>
           <div className="flex flex-col items-end">
             <div className="text-sm text-gray-500 mb-1">
               Question {index + 1} of {trials.length}

@@ -113,10 +113,10 @@ function App() {
     <div className="min-h-screen bg-gray-50 text-gray-900">
       <ConnectionStatus />
       {step === 'intro' && (
-        <IntroView onComplete={handleDemographicsComplete} onSkip={handleSkipToNext} />
+        <IntroView onComplete={handleDemographicsComplete} />
       )}
       {step === 'topics' && (
-        <TopicSelectionView onConfirm={handleTopicsConfirm} onSkip={handleSkipToNext} />
+        <TopicSelectionView onConfirm={handleTopicsConfirm} />
       )}
       {step === 'experiment' && sessionId && trials.length > 0 && (
         <ExperimentRunner
@@ -126,7 +126,7 @@ function App() {
         />
       )}
       {step === 'post' && (
-        <PostExperimentView onSubmit={handlePostSurveySubmit} onSkip={handleSkipToNext} />
+        <PostExperimentView onSubmit={handlePostSurveySubmit} />
       )}
       {step === 'completed' && (
         <CompletionView />

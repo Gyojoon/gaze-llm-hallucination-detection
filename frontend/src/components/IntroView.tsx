@@ -94,14 +94,6 @@ export const IntroView: React.FC<Props> = ({ onComplete, onSkip }) => {
             >
               Start Experiment
             </button>
-            {onSkip && (
-              <button
-                onClick={onSkip}
-                className="px-10 py-4 bg-orange-500 hover:bg-orange-600 text-white text-lg font-bold rounded-full transition-all transform hover:scale-105 shadow-lg hover:shadow-orange-500/50"
-              >
-                Skip
-              </button>
-            )}
           </div>
         </div>
       </div>

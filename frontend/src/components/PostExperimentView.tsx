@@ -72,15 +72,6 @@ export const PostExperimentView: React.FC<Props> = ({ onSubmit, onSkip }) => {
                 <div className="flex-1 text-center">
                     <h1 className="text-3xl font-bold text-gray-800">Post-Experiment Feedback</h1>
                 </div>
-                {onSkip && (
-                    <button
-                        onClick={onSkip}
-                        className="px-4 py-2 bg-orange-500 text-white rounded-lg font-medium hover:bg-orange-600 transition-colors whitespace-nowrap ml-4"
-                        title="Skip post-survey"
-                    >
-                        Skip
-                    </button>
-                )}
             </div>
 
             <div className="space-y-8">
