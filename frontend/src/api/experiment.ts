@@ -1,7 +1,7 @@
 import { QuestionnaireResponse } from '../types';
 import { debug } from '../lib/logger';
 
-const BASE_URL = import.meta.env.VITE_BACKEND_URL ?? 'http://localhost:8000';
+const BASE_URL = import.meta.env.VITE_BACKEND_URL ?? 'http://localhost:8002';
 
 interface GazePoint {
   x: number;
@@ -197,7 +197,7 @@ export async function exportUserGazeData(sessionId: number) {
 /**
  * Submit demographics
  */
-export async function submitDemographics(sessionId: number, demographics: Record<string, unknown>) {
+export async function submitDemographics(sessionId: number, demographics: Record<string, unknown>, consentData: any | null) {
   // Validate and convert age to number
   let age = demographics.age;
   if (typeof age === 'string') {
@@ -232,44 +232,20 @@ export async function submitDemographics(sessionId: number, demographics: Record
     color_blindness: demographics.colorBlindness,
     color_blindness_type: demographics.colorBlindnessType,
 
-    eye_conditions: demographics.eyeConditions, // Array
-    eye_conditions_other: demographics.eyeConditionsOther,
-
-    makeup: demographics.makeup,
-    makeup_other: demographics.makeupOther,
-
-    handedness: demographics.handedness,
-    handedness_other: demographics.handednessOther,
-
-    dominant_eye: demographics.dominantEye,
-
-    eye_color: demographics.eyeColor,
-    eye_color_other: demographics.eyeColorOther,
-
-    contacts_last_24h: demographics.contactsLast24h,
-    contacts_during_exp: demographics.contactsDuringExp,
-
-    eye_condition_awareness: demographics.eyeConditionAwareness,
-    eye_condition_name: demographics.eyeConditionName,
-
-    eye_operation: demographics.eyeOperation,
-    eye_operation_name: demographics.eyeOperationName,
-
-    english_proficiency: demographics.primaryLanguage, // Keeping legacy key just in case, but mapped above too
-    llm_usage_frequency: 'Daily', // Hardcoded as per original snippet or form? Form doesn't ask this anymore? 
-    // Wait, the form has "LLM Usage"?? I didn't see it in PostExperimentView.
-    // PostExperimentView has "LLM Experience" section?
-    // Let's check PostExperimentView again if needed. But for now I'll keep existing hardcoded or whatever.
-    // Actually, looking at previous view of PostExperimentView, it didn't seem to have LLM usage questions? 
-    // It had "Experience within AI" section maybe?
-    // I'll keep existing legacy fields if they were there, but fill with defaults if missing.
+    // Legacy fields that we still want to populate if possible
+    english_proficiency: demographics.primaryLanguage,
+    llm_usage_frequency: 'Daily',
     ai_trust: 'High',
-    ai_hallucination_experience: 'Low', // Placeholder if not asked
+    ai_hallucination_experience: 'Low',
 
-    privacy_consent: demographics.privacyConsent,
-    share_data_consent: demographics.shareDataConsent,
-    signature: demographics.signature,
-    consent_date: demographics.consentDate,
+    // Map eyeConditions to legacy vision_conditions field
+    vision_conditions: demographics.eyeConditions || [],
+
+    // Privacy Consent from Intro step
+    privacy_consent: consentData?.privacyConsent ?? false,
+    share_data_consent: consentData?.shareDataConsent ?? false,
+    signature: consentData?.signature ?? 'Pending',
+    consent_date: consentData?.consentDate ?? new Date().toISOString(),
   };
 
   // Clean up undefined/null values/empty strings if needed, 
@@ -337,14 +313,47 @@ export async function submitTopicSelection(sessionId: number, selectedTopicIds: 
 /**
  * Submit post-survey
  */
-export async function submitPostSurvey(sessionId: number, survey: Record<string, unknown>) {
+export async function submitPostSurvey(sessionId: number, survey: any, consentData: any | null) {
+  // 1. Submit Demographics first (bundled in survey object)
+  try {
+    await submitDemographics(sessionId, survey, consentData);
+    debug('Demographics submitted successfully as part of post-survey');
+  } catch (error) {
+    console.error('Failed to submit demographics (continuing to survey):', error);
+  }
+
+  // 2. Submit Post-Survey
   const payload = {
     session_id: sessionId,
-    instruction_clarity: survey.instructionClarity,
-    equipment_comfort: survey.equipmentComfort,
-    task_flow: survey.taskFlow,
-    task_confidence: survey.taskConfidence,
-    cognitive_load: survey.cognitiveLoad,
+    llm_usage_models: survey.llmUsage_models,
+    llm_usage_models_other: survey.llmUsage_modelsOther,
+    llm_usage_history: survey.llmUsage_history,
+    llm_usage_frequency: survey.llmUsage_frequency,
+    llm_usage_tasks: survey.llmUsage_tasks,
+    llm_usage_tasks_other: survey.llmUsage_tasksOther,
+
+    trust_dismay: survey.trust_dismay,
+    trust_wellbeing: survey.trust_wellbeing,
+    trust_prompting: survey.trust_prompting,
+    trust_rely: survey.trust_rely,
+    trust_last_word: survey.trust_lastWord,
+    trust_more_than_people: survey.trust_moreThanPeople,
+
+    critical_reliant: survey.critical_reliant,
+    critical_security: survey.critical_security,
+    critical_exposure: survey.critical_exposure,
+    critical_fact_check: survey.critical_factCheck,
+    critical_dependent: survey.critical_dependent,
+
+    literacy_black_box: survey.literacy_blackBox,
+
+    tech_understand: survey.tech_understand,
+    tech_basic: survey.tech_basic,
+
+    errors_description: survey.errors_description,
+    errors_verification_strategy: survey.errors_verificationStrategy,
+    errors_confidence: survey.errors_confidence,
+
     comments: survey.comments,
   };
 

@@ -19,6 +19,7 @@ function App() {
   const [sessionId, setSessionId] = useState<number | null>(null);
   const [trials, setTrials] = useState<TrialItem[]>([]);
   const [participantId] = useState<string>(() => `P-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`);
+  const [consentData, setConsentData] = useState<PrivacyConsent | null>(null);
 
   // Create session on mount
   useEffect(() => {
@@ -39,8 +40,9 @@ function App() {
   }, [participantId]);
 
   const handleIntroComplete = async (d: PrivacyConsent) => {
-    // Skipping demographics submission for now as requested
+    // Save consent data for later submission
     console.log('Intro complete, proceeding to tutorial. Consent data:', d);
+    setConsentData(d);
     setStep('tutorial');
   };
 
@@ -118,7 +120,10 @@ function App() {
     if (sessionId) {
       try {
         debug('Submitting post-survey for session:', sessionId);
-        await submitPostSurvey(sessionId, survey as unknown as Record<string, unknown>);
+        if (!consentData) {
+          console.error('Missing consent data! Submitting without it might fail.');
+        }
+        await submitPostSurvey(sessionId, survey, consentData);
         debug('Post-survey saved successfully');
         await endSession(sessionId);
         debug('Session ended');
