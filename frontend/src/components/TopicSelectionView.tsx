@@ -41,6 +41,15 @@ export const TopicSelectionView: React.FC<Props> = ({ onConfirm, onSkip }) => {
                         You must choose at least <span className="font-bold text-blue-600">4 Core Topics</span> (Lectures 1-3).
                     </p>
                 </div>
+                {onSkip && (
+                    <button
+                        onClick={onSkip}
+                        className="px-4 py-2 bg-orange-500 text-white rounded-lg font-medium hover:bg-orange-600 transition-colors absolute right-4 top-4"
+                        title="Skip selection"
+                    >
+                        Skip
+                    </button>
+                )}
             </div>
 
             <div className="sticky top-4 z-10 bg-white/80 backdrop-blur-md p-4 rounded-2xl shadow-sm border border-gray-200 mb-8 flex justify-between items-center">

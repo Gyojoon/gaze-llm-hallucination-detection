@@ -4,10 +4,10 @@ import { Questionnaire } from './Questionnaire';
 import { QuestionnaireResponse } from '../types';
 import { TrialItem } from '../types.experiment';
 import { GazeOverlay } from './GazeOverlay';
-import { 
-  submitQuestionnaire, 
-  submitDoneReading, 
-  startGazeBuffering, 
+import {
+  submitQuestionnaire,
+  submitDoneReading,
+  startGazeBuffering,
   getAndClearGazeBuffer,
   startQuestionnaireGazeTracking,
   getAndClearQuestionnaireGazeBuffer
@@ -29,6 +29,8 @@ interface Props {
 }
 
 export const ExperimentRunner: React.FC<Props> = ({ sessionId, trials, onComplete }) => {
+  // State
+  const [demographics, setDemographics] = useState<any>(null); // Storing consent for now
   const [index, setIndex] = useState<number>(0);
   const [chatHistory, setChatHistory] = useState<ChatMessage[]>([]);
   const [isThinking, setIsThinking] = useState(false);
@@ -81,15 +83,22 @@ export const ExperimentRunner: React.FC<Props> = ({ sessionId, trials, onComplet
         finishedReadingAt,
         gazePoints
       );
-
-      const questionnaireStart = Date.now();
-      setQuestionnaireStartTime(questionnaireStart);
-      startQuestionnaireGazeTracking();
-      setIsGazeTrackingActive(false);
-      setShowQuestionnaire(true);
     } catch (e) {
       console.error('Failed to submit done reading', e);
+      if (import.meta.env.DEV) {
+        console.warn('Backend unavailable (Offline Mode). Proceeding anyway.');
+      } else {
+        // In production, we might want to stop here or retry, but for now we log.
+        // If strict data integrity is required, return here.
+      }
     }
+
+    // Proceed to questionnaire regardless of backend status (for offline testing)
+    const questionnaireStart = Date.now();
+    setQuestionnaireStartTime(questionnaireStart);
+    startQuestionnaireGazeTracking();
+    setIsGazeTrackingActive(false);
+    setShowQuestionnaire(true);
   };
 
   const handleSubmitQuestionnaire = async (resp: QuestionnaireResponse) => {
@@ -107,26 +116,14 @@ export const ExperimentRunner: React.FC<Props> = ({ sessionId, trials, onComplet
         questionnaireStartTime ?? undefined,
         questionnaireGazePoints.length > 0 ? questionnaireGazePoints : undefined
       );
-
-      if (index < trials.length - 1) {
-        setChatHistory([]);
-        setIsThinking(false);
-        setWaitingForResponse(false);
-        setShowQuestionnaire(false);
-        setQuestionnaireStartTime(null);
-        setIndex(i => i + 1);
-      } else {
-        onComplete();
-      }
     } catch (e) {
       console.error('Failed to submit questionnaire:', e);
-      alert(`Failed to submit questionnaire: ${e instanceof Error ? e.message : 'Unknown error'}. Please try again.`);
-    }
-  };
-
-  const handleSkipQuestion = () => {
-    if (showQuestionnaire) {
-      getAndClearQuestionnaireGazeBuffer();
+      if (import.meta.env.DEV) {
+        console.warn('Backend unavailable (Offline Mode). Proceeding anyway.');
+      } else {
+        alert(`Failed to submit questionnaire: ${e instanceof Error ? e.message : 'Unknown error'}. Please try again.`);
+        return; // Stop in production if save fails
+      }
     }
 
     if (index < trials.length - 1) {
@@ -141,6 +138,8 @@ export const ExperimentRunner: React.FC<Props> = ({ sessionId, trials, onComplet
     }
   };
 
+
+
   if (!current) {
     return <div className="p-8 text-center">Loading experiment...</div>;
   }
@@ -149,28 +148,35 @@ export const ExperimentRunner: React.FC<Props> = ({ sessionId, trials, onComplet
     <div className="h-screen flex flex-col max-w-4xl mx-auto px-4 py-4 overflow-hidden">
       {/* Gaze overlay - always active to collect gaze data when tracking */}
       <GazeOverlay enabled={isGazeTrackingActive} />
-      
+
       {/* Header */}
-      <div className="flex items-center justify-between mb-4 shrink-0">
-        <h1 className="text-xl font-bold text-gray-800">Research Experiment</h1>
+      <div className="bg-white border-b border-gray-200 px-6 py-4 flex justify-between items-center shadow-sm sticky top-0 z-10">
+        <div className="flex items-center space-x-4">
+          <div className="flex items-baseline space-x-2">
+            <h1 className="text-xl font-bold text-gray-800">
+              Trial <span className="text-blue-600">{index + 1}</span>
+            </h1>
+            <span className="text-gray-400 font-medium">/ {trials.length}</span>
+          </div>
+          <div className="h-6 w-px bg-gray-300"></div>
+          {/* <span className="text-sm font-medium text-gray-500 uppercase tracking-wide">
+            {current.condition.replace('_', ' ')}
+          </span> */}
+        </div>
+
         <div className="flex items-center gap-4">
-          <div className="flex flex-col items-end">
-            <div className="text-sm text-gray-500 mb-1">
-              Question {index + 1} of {trials.length}
-            </div>
-            {/* Progress Dots */}
-            <div className="flex gap-1">
-              {trials.map((_, i) => (
-                <div
-                  key={i}
-                  className={`w-2 h-2 rounded-full transition-colors ${
-                    i < index ? 'bg-blue-600' : // Past
-                    i === index ? 'bg-blue-400 scale-125' : // Current
-                      'bg-gray-200' // Future
-                    }`}
-                />
-              ))}
-            </div>
+          <button
+            onClick={onComplete}
+            className="px-3 py-1 bg-red-100 hover:bg-red-200 text-red-700 rounded text-sm font-semibold transition-colors"
+            title="Skip remaining trials and go to survey"
+          >
+            Skip to Review (Dev)
+          </button>
+          <div className="w-32 h-2 bg-gray-100 rounded-full overflow-hidden">
+            <div
+              className="h-full bg-blue-500 transition-all duration-300 ease-out"
+              style={{ width: `${((index) / trials.length) * 100}%` }}
+            ></div>
           </div>
         </div>
       </div>
@@ -205,10 +211,9 @@ export const ExperimentRunner: React.FC<Props> = ({ sessionId, trials, onComplet
           <div className="space-y-6 pb-4">
             {chatHistory.map((msg, i) => (
               <div key={i} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
-                <div className={`max-w-[80%] p-4 rounded-2xl shadow-sm ${
-                  msg.role === 'user'
-                    ? 'bg-blue-600 text-white rounded-br-none'
-                    : 'bg-white border border-gray-200 text-gray-800 rounded-bl-none'
+                <div className={`max-w-[80%] p-4 rounded-2xl shadow-sm ${msg.role === 'user'
+                  ? 'bg-blue-600 text-white rounded-br-none'
+                  : 'bg-white border border-gray-200 text-gray-800 rounded-bl-none'
                   }`}>
                   {msg.role === 'user' ? (
                     <p className="text-lg">{msg.content}</p>

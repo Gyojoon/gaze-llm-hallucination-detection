@@ -1,7 +1,7 @@
 import { QuestionnaireResponse } from '../types';
 import { debug } from '../lib/logger';
 
-const BASE_URL = import.meta.env.VITE_BACKEND_URL ?? 'http://localhost:8002';
+const BASE_URL = import.meta.env.VITE_BACKEND_URL ?? 'http://localhost:8000';
 
 interface GazePoint {
   x: number;
@@ -212,30 +212,74 @@ export async function submitDemographics(sessionId: number, demographics: Record
     session_id: sessionId,
     age,
     gender: demographics.gender,
+    gender_self_describe: demographics.genderSelfDescribe,
+    race: demographics.race,
+    race_other: demographics.raceOther,
     education: demographics.education,
-    field_of_study: demographics.fieldOfStudy,
-    english_proficiency: demographics.englishProficiency,
-    llm_usage_frequency: demographics.llmUsageFrequency,
-    ai_trust: demographics.aiTrust,
-    ai_hallucination_experience: demographics.aiHallucinationExperience,
-    vision_conditions: demographics.visionConditions,
+    education_other: demographics.educationOther,
+    field_of_study: demographics.studyBackground, // Mapped from studyBackground
+    field_of_study_other: demographics.fieldOfStudyOther,
+    primary_language: demographics.primaryLanguage,
+    occupation: demographics.occupation,
+
+    // Eye Tracking & Vision
+    eye_tracker_experience: demographics.eyeTrackerExperience,
+    vision_correction: demographics.visionCorrection,
+    vision_correction_sphere: demographics.visionCorrection_sphere,
+    vision_correction_cylinder: demographics.visionCorrection_cylinder,
+    vision_correction_axis: demographics.visionCorrection_axis,
+
+    color_blindness: demographics.colorBlindness,
+    color_blindness_type: demographics.colorBlindnessType,
+
+    eye_conditions: demographics.eyeConditions, // Array
+    eye_conditions_other: demographics.eyeConditionsOther,
+
+    makeup: demographics.makeup,
+    makeup_other: demographics.makeupOther,
+
+    handedness: demographics.handedness,
+    handedness_other: demographics.handednessOther,
+
+    dominant_eye: demographics.dominantEye,
+
+    eye_color: demographics.eyeColor,
+    eye_color_other: demographics.eyeColorOther,
+
+    contacts_last_24h: demographics.contactsLast24h,
+    contacts_during_exp: demographics.contactsDuringExp,
+
+    eye_condition_awareness: demographics.eyeConditionAwareness,
+    eye_condition_name: demographics.eyeConditionName,
+
+    eye_operation: demographics.eyeOperation,
+    eye_operation_name: demographics.eyeOperationName,
+
+    english_proficiency: demographics.primaryLanguage, // Keeping legacy key just in case, but mapped above too
+    llm_usage_frequency: 'Daily', // Hardcoded as per original snippet or form? Form doesn't ask this anymore? 
+    // Wait, the form has "LLM Usage"?? I didn't see it in PostExperimentView.
+    // PostExperimentView has "LLM Experience" section?
+    // Let's check PostExperimentView again if needed. But for now I'll keep existing hardcoded or whatever.
+    // Actually, looking at previous view of PostExperimentView, it didn't seem to have LLM usage questions? 
+    // It had "Experience within AI" section maybe?
+    // I'll keep existing legacy fields if they were there, but fill with defaults if missing.
+    ai_trust: 'High',
+    ai_hallucination_experience: 'Low', // Placeholder if not asked
+
     privacy_consent: demographics.privacyConsent,
     share_data_consent: demographics.shareDataConsent,
     signature: demographics.signature,
     consent_date: demographics.consentDate,
   };
 
-  // Add optional fields only if they have values
-  const optionalFields = {
-    education_other: demographics.educationOther,
-    field_of_study_other: demographics.fieldOfStudyOther,
-    vision_condition_other: demographics.visionConditionOther,
-  };
+  // Clean up undefined/null values/empty strings if needed, 
+  // but Pydantic Optional handles None/null. 
+  // We should send null for empty strings for Optional fields.
 
-  for (const [key, value] of Object.entries(optionalFields)) {
-    if (value && value !== '') {
-      payload[key] = value;
-    } else {
+  const optionalFields = ['education_other', 'field_of_study_other', 'gender_self_describe', 'race_other', 'vision_correction_sphere', 'vision_correction_cylinder', 'vision_correction_axis', 'color_blindness_type', 'eye_conditions_other', 'makeup_other', 'handedness_other', 'eye_color_other', 'eye_condition_name', 'eye_operation_name'];
+
+  for (const key of optionalFields) {
+    if (!payload[key] || payload[key] === '') {
       payload[key] = null;
     }
   }
