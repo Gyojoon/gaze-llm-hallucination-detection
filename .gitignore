@@ -99,6 +99,7 @@ frontend/dist/
 frontend/node_modules/
 install-pyenv-win.ps1
 package-lock.json
+question-answer-pairs/output
 
 # Data and output files
 *.csv
