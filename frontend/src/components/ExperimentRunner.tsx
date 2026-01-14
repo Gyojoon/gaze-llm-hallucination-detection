@@ -30,7 +30,7 @@ interface Props {
 
 export const ExperimentRunner: React.FC<Props> = ({ sessionId, trials, onComplete }) => {
   // State
-  const [demographics, setDemographics] = useState<any>(null); // Storing consent for now
+
   const [index, setIndex] = useState<number>(0);
   const [chatHistory, setChatHistory] = useState<ChatMessage[]>([]);
   const [isThinking, setIsThinking] = useState(false);

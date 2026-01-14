@@ -528,7 +528,7 @@ export const PostExperimentView: React.FC<Props> = ({ onComplete }) => {
                     <h2 className="text-2xl font-bold text-gray-800 border-b pb-2">4. AI Literacy</h2>
                     <p className="font-bold">Q7. What is the "black box" problem?</p>
                     {['Risk hard to calculate', 'Unknown decision making process', 'Users uninformed', 'Users have little knowledge'].map(opt => (
-                        <label key={opt} className="block p-2 hover:bg-gray-50 rounded"><input type="radio" name="bb" value={opt} checked={formData.literacy_blackBox === opt} onChange={e => handleChange('literacy_blackBox', opt)} className="mr-2" />{opt}</label>
+                        <label key={opt} className="block p-2 hover:bg-gray-50 rounded"><input type="radio" name="bb" value={opt} checked={formData.literacy_blackBox === opt} onChange={() => handleChange('literacy_blackBox', opt)} className="mr-2" />{opt}</label>
                     ))}
                 </section>
 
