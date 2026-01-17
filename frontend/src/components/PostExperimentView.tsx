@@ -96,22 +96,21 @@ export const PostExperimentView: React.FC<Props> = ({ onComplete }) => {
     };
 
     const LikertScale = ({ field, range, labels }: { field: keyof PostSurvey, range: number[], labels?: string[] }) => (
-        <div className="flex flex-col gap-2 my-2">
-            <div className="flex justify-between px-2 text-xs text-gray-500">
+        <div className="answer-likert">
+            <div className="answer-likert-labels">
                 <span>{labels?.[0]}</span>
                 <span>{labels?.[labels.length - 1]}</span>
             </div>
-            <div className="flex justify-between items-center bg-gray-50 p-4 rounded-lg">
+            <div className="answer-likert-options">
                 {range.map(num => (
-                    <label key={num} className="flex flex-col items-center cursor-pointer hover:scale-110 transition-transform">
+                    <label key={num} className="answer-likert-option">
                         <input
                             type="radio"
                             name={field}
                             checked={String(formData[field]) === String(num)}
                             onChange={() => handleChange(field, String(num))}
-                            className="w-5 h-5 text-blue-600 mb-1"
                         />
-                        <span className="text-sm font-bold text-gray-700">{num}</span>
+                        <span>{num}</span>
                     </label>
                 ))}
             </div>
@@ -123,8 +122,8 @@ export const PostExperimentView: React.FC<Props> = ({ onComplete }) => {
     };
 
     const renderDemographics = () => (
-        <div className="space-y-8 animate-in slide-in-from-right-8 duration-500">
-            <div className="bg-gradient-to-r from-indigo-600 to-purple-700 p-8 text-white rounded-t-2xl -mx-8 -mt-8 mb-8">
+        <div className="animate-slide-in-right">
+            <div className="section-header-blue">
                 <h2 className="text-3xl font-bold mb-2">Part A: Demographics</h2>
                 <p className="opacity-90">Please tell us a bit about yourself.</p>
             </div>
@@ -136,11 +135,11 @@ export const PostExperimentView: React.FC<Props> = ({ onComplete }) => {
                 <div className="grid md:grid-cols-2 gap-6">
                     <div>
                         <label className="block font-bold mb-2">Age</label>
-                        <input type="number" value={formData.age} onChange={e => handleChange('age', e.target.value)} className="border p-3 rounded w-full" placeholder="e.g. 25" />
+                        <input type="number" value={formData.age} onChange={e => handleChange('age', e.target.value)} className="form-input" placeholder="e.g. 25" />
                     </div>
                     <div>
                         <label className="block font-bold mb-2">Gender</label>
-                        <select className="border p-3 rounded w-full" value={formData.gender} onChange={e => handleChange('gender', e.target.value)}>
+                        <select className="form-select" value={formData.gender} onChange={e => handleChange('gender', e.target.value)}>
                             <option value="">Select...</option>
                             <option value="Male">Male</option>
                             <option value="Female">Female</option>
@@ -148,12 +147,12 @@ export const PostExperimentView: React.FC<Props> = ({ onComplete }) => {
                             <option value="Prefer not to say">Prefer not to say</option>
                             <option value="Self-describe">Self-describe</option>
                         </select>
-                        {formData.gender === 'Self-describe' && <input type="text" placeholder="Describe..." className="mt-2 w-full border p-2 rounded" value={formData.genderSelfDescribe} onChange={e => handleChange('genderSelfDescribe', e.target.value)} />}
+                        {formData.gender === 'Self-describe' && <input type="text" placeholder="Describe..." className="form-input mt-2" value={formData.genderSelfDescribe} onChange={e => handleChange('genderSelfDescribe', e.target.value)} />}
                     </div>
 
                     <div>
                         <label className="block font-bold mb-2">Race/Ethnicity</label>
-                        <select className="border p-3 rounded w-full" value={formData.race} onChange={e => handleChange('race', e.target.value)}>
+                        <select className="form-select" value={formData.race} onChange={e => handleChange('race', e.target.value)}>
                             <option value="">Select...</option>
                             <option value="Asian">Asian</option>
                             <option value="Black/African">Black/African American</option>
@@ -166,12 +165,12 @@ export const PostExperimentView: React.FC<Props> = ({ onComplete }) => {
 
                     <div>
                         <label className="block font-bold mb-2">Primary Language</label>
-                        <input type="text" value={formData.primaryLanguage} onChange={e => handleChange('primaryLanguage', e.target.value)} className="border p-3 rounded w-full" />
+                        <input type="text" value={formData.primaryLanguage} onChange={e => handleChange('primaryLanguage', e.target.value)} className="form-input" />
                     </div>
 
                     <div className="md:col-span-2">
                         <label className="block font-bold mb-2">Education Level</label>
-                        <select className="border p-3 rounded w-full" value={formData.education} onChange={e => handleChange('education', e.target.value)}>
+                        <select className="form-select" value={formData.education} onChange={e => handleChange('education', e.target.value)}>
                             <option value="">Select...</option>
                             <option value="High School">High School</option>
                             <option value="Bachelors">Bachelor's Degree</option>
@@ -185,7 +184,7 @@ export const PostExperimentView: React.FC<Props> = ({ onComplete }) => {
                     <div className="md:col-span-2">
                         <label className="block font-bold mb-2">Field of Study</label>
                         {/* Occupation is hidden/assumed Student, we just want field of study */}
-                        <input type="text" value={formData.studyBackground} onChange={e => handleChange('studyBackground', e.target.value)} className="border p-3 rounded w-full" placeholder="e.g. Computer Science, Psychology..." />
+                        <input type="text" value={formData.studyBackground} onChange={e => handleChange('studyBackground', e.target.value)} className="form-input" placeholder="e.g. Computer Science, Psychology..." />
                     </div>
                 </div>
             </section>
@@ -197,7 +196,7 @@ export const PostExperimentView: React.FC<Props> = ({ onComplete }) => {
                 {/* Tracking Experience */}
                 <div>
                     <label className="block font-bold mb-2">Eye Tracking Experience</label>
-                    <select className="border p-3 rounded w-full" value={formData.eyeTrackerExperience} onChange={e => handleChange('eyeTrackerExperience', e.target.value)}>
+                    <select className="form-select" value={formData.eyeTrackerExperience} onChange={e => handleChange('eyeTrackerExperience', e.target.value)}>
                         <option value="">Select...</option>
                         <option value="Daily">Daily</option>
                         <option value="Weekly">Weekly</option>
@@ -210,32 +209,29 @@ export const PostExperimentView: React.FC<Props> = ({ onComplete }) => {
                 {/* Handedness */}
                 <div>
                     <label className="block font-bold mb-2">Handedness (Dominant Hand)</label>
-                    <div className="flex flex-wrap gap-4">
+                    <div className="grid grid-cols-2 gap-2">
                         {['Left', 'Right', 'Ambidextrous', 'Other'].map(opt => (
-                            <label key={opt} className="flex items-center space-x-2">
-                                <input type="radio" name="handedness" checked={formData.handedness.toLowerCase() === opt.toLowerCase()} onChange={() => handleChange('handedness', opt.toLowerCase())} />
+                            <label key={opt} className="flex items-center space-x-2 bg-gray-50 p-3 rounded cursor-pointer hover:bg-gray-100">
+                                <input type="radio" name="handedness" className="form-radio" checked={formData.handedness.toLowerCase() === opt.toLowerCase()} onChange={() => handleChange('handedness', opt.toLowerCase())} />
                                 <span>{opt}</span>
                             </label>
                         ))}
                     </div>
                     {formData.handedness === 'other' && (
-                        <input type="text" placeholder="Please specify..." className="mt-2 w-full border p-2 rounded" value={formData.handednessOther} onChange={e => handleChange('handednessOther', e.target.value)} />
+                        <input type="text" placeholder="Please specify..." className="form-input mt-2" value={formData.handednessOther} onChange={e => handleChange('handednessOther', e.target.value)} />
                     )}
                 </div>
 
                 {/* Dominant Eye */}
-                <div className="bg-blue-50 p-4 rounded-lg border border-blue-100">
-                    <label className="block font-bold mb-2 text-blue-900">Dominant Eye Test</label>
-                    <p className="text-sm text-blue-800 mb-4 bg-white p-3 rounded border border-blue-100 italic">
-                        <strong>Test Instruction:</strong> Focus on a distant object at least 20 feet away.
-                        Extend both arms forward and form a triangle with your thumbs and index fingers.
-                        Slowly bring your hands closer to your face while keeping the object in the triangle.
-                        The eye properly centered on the object is your dominant eye.
+                <div>
+                    <label className="block font-bold mb-2">Dominant Eye</label>
+                    <p className="text-sm text-gray-600 mb-3 italic">
+                        Test: Focus on a distant object at least 20 feet away. Form a triangle with your hands. Bring your hands to your face while keeping the object in view. The eye that remains centered on the object is your dominant eye.
                     </p>
-                    <div className="flex gap-6">
+                    <div className="grid grid-cols-2 gap-2">
                         {['Left', 'Right'].map(opt => (
-                            <label key={opt} className="flex items-center space-x-2 font-bold text-gray-700">
-                                <input type="radio" name="dominantEye" checked={formData.dominantEye.toLowerCase() === opt.toLowerCase()} onChange={() => handleChange('dominantEye', opt.toLowerCase())} />
+                            <label key={opt} className="flex items-center space-x-2 bg-gray-50 p-3 rounded cursor-pointer hover:bg-gray-100">
+                                <input type="radio" name="dominantEye" className="form-radio" checked={formData.dominantEye.toLowerCase() === opt.toLowerCase()} onChange={() => handleChange('dominantEye', opt.toLowerCase())} />
                                 <span>{opt}</span>
                             </label>
                         ))}
@@ -247,125 +243,147 @@ export const PostExperimentView: React.FC<Props> = ({ onComplete }) => {
                     <label className="block font-bold mb-2">Eye Color</label>
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                         {['Blue', 'Brown', 'Green', 'Hazelnut', 'Black', 'Gray', 'Other'].map(opt => (
-                            <label key={opt} className="flex items-center space-x-2 bg-gray-50 p-2 rounded cursor-pointer hover:bg-gray-100">
-                                <input type="radio" name="eyeColor" checked={formData.eyeColor.toLowerCase() === opt.toLowerCase()} onChange={() => handleChange('eyeColor', opt.toLowerCase())} />
+                            <label key={opt} className="flex items-center space-x-2 bg-gray-50 p-3 rounded cursor-pointer hover:bg-gray-100">
+                                <input type="radio" name="eyeColor" className="form-radio" checked={formData.eyeColor.toLowerCase() === opt.toLowerCase()} onChange={() => handleChange('eyeColor', opt.toLowerCase())} />
                                 <span>{opt}</span>
                             </label>
                         ))}
                     </div>
                     {formData.eyeColor === 'other' && (
-                        <input type="text" placeholder="Color..." className="mt-2 w-full border p-2 rounded" value={formData.eyeColorOther} onChange={e => handleChange('eyeColorOther', e.target.value)} />
+                        <input type="text" placeholder="Color..." className="form-input mt-2" value={formData.eyeColorOther} onChange={e => handleChange('eyeColorOther', e.target.value)} />
                     )}
                 </div>
 
                 {/* Color Blindness */}
                 <div>
                     <label className="block font-bold mb-2">Color Blindness</label>
-                    <div className="space-y-2">
-                        <label className="flex items-center space-x-2"><input type="radio" name="cb" checked={formData.colorBlindness === 'no'} onChange={() => handleChange('colorBlindness', 'no')} /><span>No</span></label>
-                        <label className="flex items-center space-x-2"><input type="radio" name="cb" checked={formData.colorBlindness === 'unsure'} onChange={() => handleChange('colorBlindness', 'unsure')} /><span>Unsure</span></label>
-                        <label className="flex items-center space-x-2"><input type="radio" name="cb" checked={formData.colorBlindness === 'yes'} onChange={() => handleChange('colorBlindness', 'yes')} /><span>Yes</span></label>
+                    <div className="grid grid-cols-2 gap-2">
+                        {['No', 'Unsure', 'Yes'].map(opt => (
+                            <label key={opt} className="flex items-center space-x-2 bg-gray-50 p-3 rounded cursor-pointer hover:bg-gray-100">
+                                <input type="radio" name="cb" className="form-radio" checked={formData.colorBlindness === opt.toLowerCase()} onChange={() => handleChange('colorBlindness', opt.toLowerCase())} />
+                                <span>{opt}</span>
+                            </label>
+                        ))}
                     </div>
                     {formData.colorBlindness === 'yes' && (
-                        <input type="text" placeholder="Please specify type if known (e.g. Red-Green)..." className="mt-2 w-full border p-2 rounded" value={formData.colorBlindnessType} onChange={e => handleChange('colorBlindnessType', e.target.value)} />
+                        <input type="text" placeholder="Please specify type if known (e.g. Red-Green)..." className="form-input mt-2" value={formData.colorBlindnessType} onChange={e => handleChange('colorBlindnessType', e.target.value)} />
                     )}
                 </div>
 
                 {/* Medical Conditions */}
                 <div>
                     <label className="block font-bold mb-2">Other Eye Conditions (Select all that apply)</label>
-                    <div className="grid grid-cols-2 gap-2 bg-gray-50 p-4 rounded border border-gray-200">
+                    <div className="grid grid-cols-2 gap-2">
                         {['Cataracts', 'Glaucoma', 'Strabismus (crossed eyes)', 'Amblyopia (lazy eye)', 'Eye floaters', 'None', 'Other'].map(opt => (
-                            <label key={opt} className="flex items-center space-x-2">
-                                <input type="checkbox" checked={formData.eyeConditions.includes(opt)} onChange={() => handleMultiSelect('eyeConditions', opt)} />
+                            <label key={opt} className="flex items-center space-x-2 bg-gray-50 p-3 rounded cursor-pointer hover:bg-gray-100">
+                                <input type="checkbox" className="form-checkbox" checked={formData.eyeConditions.includes(opt)} onChange={() => handleMultiSelect('eyeConditions', opt)} />
                                 <span>{opt}</span>
                             </label>
                         ))}
                     </div>
                     {formData.eyeConditions.includes('Other') && (
-                        <input type="text" placeholder="Please specify..." className="mt-2 w-full border p-2 rounded" value={formData.eyeConditionsOther} onChange={e => handleChange('eyeConditionsOther', e.target.value)} />
+                        <input type="text" placeholder="Please specify..." className="form-input mt-2" value={formData.eyeConditionsOther} onChange={e => handleChange('eyeConditionsOther', e.target.value)} />
                     )}
                 </div>
 
                 {/* Operations & Awareness */}
-
-                <div className="grid md:grid-cols-2 gap-6">
-                    <div>
-                        <label className="block font-bold mb-2">Are you aware of any conditions affecting your eyes? (e.g., cataract, glaucoma, diabetic retinopathy, etc.)</label>
-                        <div className="flex gap-4 mb-2">
-                            <label className="flex items-center space-x-2"><input type="radio" name="condAware" checked={formData.eyeConditionAwareness === 'no'} onChange={() => handleChange('eyeConditionAwareness', 'no')} /><span>No</span></label>
-                            <label className="flex items-center space-x-2"><input type="radio" name="condAware" checked={formData.eyeConditionAwareness === 'yes'} onChange={() => handleChange('eyeConditionAwareness', 'yes')} /><span>Yes</span></label>
-                        </div>
-                        {formData.eyeConditionAwareness === 'yes' && (
-                            <input type="text" placeholder="Name of the eye condition..." className="w-full border p-2 rounded" value={formData.eyeConditionName} onChange={e => handleChange('eyeConditionName', e.target.value)} />
-                        )}
+                <div>
+                    <label className="block font-bold mb-2">Are you aware of any conditions affecting your eyes? (e.g., cataract, glaucoma, diabetic retinopathy, etc.)</label>
+                    <div className="grid grid-cols-2 gap-2">
+                        {['No', 'Yes'].map(opt => (
+                            <label key={opt} className="flex items-center space-x-2 bg-gray-50 p-3 rounded cursor-pointer hover:bg-gray-100">
+                                <input type="radio" name="condAware" className="form-radio" checked={formData.eyeConditionAwareness === opt.toLowerCase()} onChange={() => handleChange('eyeConditionAwareness', opt.toLowerCase())} />
+                                <span>{opt}</span>
+                            </label>
+                        ))}
                     </div>
+                    {formData.eyeConditionAwareness === 'yes' && (
+                        <input type="text" placeholder="Name of the eye condition..." className="form-input mt-2" value={formData.eyeConditionName} onChange={e => handleChange('eyeConditionName', e.target.value)} />
+                    )}
+                </div>
 
-                    <div>
-                        <label className="block font-bold mb-2">Have you had any operations on your eyes? (e.g., LASIK, intraocular lens, glaucoma surgery, corneal surgery, etc.)</label>
-                        <div className="flex gap-4 mb-2">
-                            <label className="flex items-center space-x-2"><input type="radio" name="ops" checked={formData.eyeOperation === 'no'} onChange={() => handleChange('eyeOperation', 'no')} /><span>No</span></label>
-                            <label className="flex items-center space-x-2"><input type="radio" name="ops" checked={formData.eyeOperation === 'yes'} onChange={() => handleChange('eyeOperation', 'yes')} /><span>Yes</span></label>
-                        </div>
-                        {formData.eyeOperation === 'yes' && (
-                            <input type="text" placeholder="Name of the operation and eye..." className="w-full border p-2 rounded" value={formData.eyeOperationName} onChange={e => handleChange('eyeOperationName', e.target.value)} />
-                        )}
+                <div>
+                    <label className="block font-bold mb-2">Have you had any operations on your eyes? (e.g., LASIK, intraocular lens, glaucoma surgery, corneal surgery, etc.)</label>
+                    <div className="grid grid-cols-2 gap-2">
+                        {['No', 'Yes'].map(opt => (
+                            <label key={opt} className="flex items-center space-x-2 bg-gray-50 p-3 rounded cursor-pointer hover:bg-gray-100">
+                                <input type="radio" name="ops" className="form-radio" checked={formData.eyeOperation === opt.toLowerCase()} onChange={() => handleChange('eyeOperation', opt.toLowerCase())} />
+                                <span>{opt}</span>
+                            </label>
+                        ))}
                     </div>
+                    {formData.eyeOperation === 'yes' && (
+                        <input type="text" placeholder="Name of the operation and eye..." className="form-input mt-2" value={formData.eyeOperationName} onChange={e => handleChange('eyeOperationName', e.target.value)} />
+                    )}
                 </div>
 
                 {/* Vision Correction Details */}
-                <div className="bg-gray-50 p-4 rounded-lg border border-gray-200">
+                <div>
                     <label className="block font-bold mb-2">Are you nearsighted or farsighted?</label>
-                    <div className="flex gap-4 mb-3">
-                        <label className="flex items-center space-x-2"><input type="radio" name="visCorr" checked={formData.visionCorrection === 'no'} onChange={() => handleChange('visionCorrection', 'no')} /><span>No</span></label>
-                        <label className="flex items-center space-x-2"><input type="radio" name="visCorr" checked={formData.visionCorrection === 'yes'} onChange={() => handleChange('visionCorrection', 'yes')} /><span>Yes</span></label>
+                    <div className="grid grid-cols-2 gap-2">
+                        {['No', 'Yes'].map(opt => (
+                            <label key={opt} className="flex items-center space-x-2 bg-gray-50 p-3 rounded cursor-pointer hover:bg-gray-100">
+                                <input type="radio" name="visCorr" className="form-radio" checked={formData.visionCorrection === opt.toLowerCase()} onChange={() => handleChange('visionCorrection', opt.toLowerCase())} />
+                                <span>{opt}</span>
+                            </label>
+                        ))}
                     </div>
                     {formData.visionCorrection === 'yes' && (
-                        <div className="grid grid-cols-3 gap-3 animate-in fade-in">
+                        <div className="grid grid-cols-3 gap-2 mt-2">
                             <div>
-                                <label className="text-xs font-semibold uppercase text-gray-500">Sphere (dpt)</label>
-                                <input type="text" className="w-full border p-2 rounded" value={formData.visionCorrection_sphere} onChange={e => handleChange('visionCorrection_sphere', e.target.value)} />
+                                <label className="block font-bold mb-2">Sphere (dpt)</label>
+                                <input type="text" className="form-input" value={formData.visionCorrection_sphere} onChange={e => handleChange('visionCorrection_sphere', e.target.value)} />
                             </div>
                             <div>
-                                <label className="text-xs font-semibold uppercase text-gray-500">Cylinder (dpt)</label>
-                                <input type="text" className="w-full border p-2 rounded" value={formData.visionCorrection_cylinder} onChange={e => handleChange('visionCorrection_cylinder', e.target.value)} />
+                                <label className="block font-bold mb-2">Cylinder (dpt)</label>
+                                <input type="text" className="form-input" value={formData.visionCorrection_cylinder} onChange={e => handleChange('visionCorrection_cylinder', e.target.value)} />
                             </div>
                             <div>
-                                <label className="text-xs font-semibold uppercase text-gray-500">Axis (°)</label>
-                                <input type="text" className="w-full border p-2 rounded" value={formData.visionCorrection_axis} onChange={e => handleChange('visionCorrection_axis', e.target.value)} />
+                                <label className="block font-bold mb-2">Axis (°)</label>
+                                <input type="text" className="form-input" value={formData.visionCorrection_axis} onChange={e => handleChange('visionCorrection_axis', e.target.value)} />
                             </div>
                         </div>
                     )}
                 </div>
 
                 {/* Contact Lenses */}
-                <div className="grid md:grid-cols-2 gap-6">
-                    <div>
-                        <label className="block font-bold mb-2">Have you worn contact lenses in the last 24 hours?</label>
-                        <div className="flex gap-4">
-                            <label className="flex items-center space-x-2"><input type="radio" name="cl24" checked={formData.contactsLast24h === 'yes'} onChange={() => handleChange('contactsLast24h', 'yes')} /><span>Yes</span></label>
-                            <label className="flex items-center space-x-2"><input type="radio" name="cl24" checked={formData.contactsLast24h === 'no'} onChange={() => handleChange('contactsLast24h', 'no')} /><span>No</span></label>
-                        </div>
+                <div>
+                    <label className="block font-bold mb-2">Have you worn contact lenses in the last 24 hours?</label>
+                    <div className="grid grid-cols-2 gap-2">
+                        {['Yes', 'No'].map(opt => (
+                            <label key={opt} className="flex items-center space-x-2 bg-gray-50 p-3 rounded cursor-pointer hover:bg-gray-100">
+                                <input type="radio" name="cl24" className="form-radio" checked={formData.contactsLast24h === opt.toLowerCase()} onChange={() => handleChange('contactsLast24h', opt.toLowerCase())} />
+                                <span>{opt}</span>
+                            </label>
+                        ))}
                     </div>
-                    <div>
-                        <label className="block font-bold mb-2">Will you wear contact lenses during this experiment?</label>
-                        <div className="flex gap-4">
-                            <label className="flex items-center space-x-2"><input type="radio" name="clexp" checked={formData.contactsDuringExp === 'yes'} onChange={() => handleChange('contactsDuringExp', 'yes')} /><span>Yes</span></label>
-                            <label className="flex items-center space-x-2"><input type="radio" name="clexp" checked={formData.contactsDuringExp === 'no'} onChange={() => handleChange('contactsDuringExp', 'no')} /><span>No</span></label>
-                        </div>
+                </div>
+
+                <div>
+                    <label className="block font-bold mb-2">Will you wear contact lenses during this experiment?</label>
+                    <div className="grid grid-cols-2 gap-2">
+                        {['Yes', 'No'].map(opt => (
+                            <label key={opt} className="flex items-center space-x-2 bg-gray-50 p-3 rounded cursor-pointer hover:bg-gray-100">
+                                <input type="radio" name="clexp" className="form-radio" checked={formData.contactsDuringExp === opt.toLowerCase()} onChange={() => handleChange('contactsDuringExp', opt.toLowerCase())} />
+                                <span>{opt}</span>
+                            </label>
+                        ))}
                     </div>
                 </div>
 
                 {/* Makeup */}
                 <div>
                     <label className="block font-bold mb-2">Are you wearing makeup around the eyes?</label>
-                    <div className="flex flex-col space-y-2">
-                        <label className="flex items-center space-x-2"><input type="radio" name="makeup" checked={formData.makeup === 'yes'} onChange={() => handleChange('makeup', 'yes')} /><span>Yes (e.g. mascara, eyeliner)</span></label>
-                        <label className="flex items-center space-x-2"><input type="radio" name="makeup" checked={formData.makeup === 'no'} onChange={() => handleChange('makeup', 'no')} /><span>No</span></label>
-                        <label className="flex items-center space-x-2"><input type="radio" name="makeup" checked={formData.makeup === 'other'} onChange={() => handleChange('makeup', 'other')} /><span>Other (e.g. extensions)</span></label>
+                    <div className="grid grid-cols-2 gap-2">
+                        {['Yes (e.g. mascara, eyeliner)', 'No', 'Other (e.g. extensions)'].map(opt => (
+                            <label key={opt} className="flex items-center space-x-2 bg-gray-50 p-3 rounded cursor-pointer hover:bg-gray-100">
+                                <input type="radio" name="makeup" className="form-radio" checked={formData.makeup === (opt.startsWith('Yes') ? 'yes' : opt.startsWith('No') ? 'no' : 'other')} onChange={() => handleChange('makeup', opt.startsWith('Yes') ? 'yes' : opt.startsWith('No') ? 'no' : 'other')} />
+                                <span>{opt}</span>
+                            </label>
+                        ))}
                     </div>
                     {formData.makeup === 'other' && (
-                        <input type="text" placeholder="Please specify..." className="mt-2 w-full border p-2 rounded" value={formData.makeupOther} onChange={e => handleChange('makeupOther', e.target.value)} />
+                        <input type="text" placeholder="Please specify..." className="form-input mt-2" value={formData.makeupOther} onChange={e => handleChange('makeupOther', e.target.value)} />
                     )}
                 </div>
 
@@ -374,7 +392,7 @@ export const PostExperimentView: React.FC<Props> = ({ onComplete }) => {
             <div className="flex justify-end pt-6">
                 <button
                     onClick={() => { setStep('debrief'); scrollToTop(); }}
-                    className="px-8 py-4 bg-indigo-600 text-white rounded-xl font-bold hover:bg-indigo-700 transition shadow-lg"
+                    className="btn-secondary"
                     disabled={!formData.age || !formData.gender || !formData.handedness || !formData.dominantEye}
                 >
                     Next: Study Context
@@ -385,7 +403,7 @@ export const PostExperimentView: React.FC<Props> = ({ onComplete }) => {
 
     const renderDebrief = () => (
         <div className="space-y-8 animate-in fade-in duration-500">
-            <div className="bg-blue-100 p-8 rounded-t-2xl -mx-8 -mt-8 mb-8 border-b border-blue-200">
+            <div className="section-header-info">
                 <h2 className="text-3xl font-bold text-blue-900 mb-2">ℹ️ Study Context: AI Hallucinations</h2>
                 <p className="text-blue-800">Please read this short debriefing before proceeding to the final survey.</p>
             </div>
@@ -420,7 +438,7 @@ export const PostExperimentView: React.FC<Props> = ({ onComplete }) => {
             <div className="flex justify-end pt-6">
                 <button
                     onClick={() => { setStep('survey'); scrollToTop(); }}
-                    className="px-8 py-4 bg-blue-600 text-white rounded-xl font-bold hover:bg-blue-700 transition shadow-lg"
+                    className="btn-secondary"
                 >
                     Continue to Part B: Post-Survey
                 </button>
@@ -437,8 +455,8 @@ export const PostExperimentView: React.FC<Props> = ({ onComplete }) => {
             formData.errors_confidence !== '';
 
         return (
-            <div className="space-y-10 animate-in slide-in-from-right-8 duration-500">
-                <div className="bg-gradient-to-r from-green-600 to-teal-700 p-8 text-white rounded-t-2xl -mx-8 -mt-8 mb-8">
+            <div className="animate-slide-in-right">
+                <div className="section-header-green">
                     <h2 className="text-3xl font-bold mb-2">Part B: Post-Experiment Survey</h2>
                     <p className="opacity-90">Your thoughts on AI and LLMs.</p>
                 </div>
@@ -450,8 +468,8 @@ export const PostExperimentView: React.FC<Props> = ({ onComplete }) => {
                         <label className="block font-bold mb-2">Q1. Which LLMs do you regularly use?</label>
                         <div className="grid grid-cols-2 gap-2">
                             {['ChatGPT', 'Gemini', 'Grok', 'Claude', 'Copilot', 'DeepSeek', 'Other'].map(opt => (
-                                <label key={opt} className="flex items-center space-x-2 bg-gray-50 p-3 rounded cursor-pointer">
-                                    <input type="checkbox" checked={formData.llmUsage_models.includes(opt)} onChange={() => handleMultiSelect('llmUsage_models', opt)} />
+                                <label key={opt} className="flex items-center space-x-2 bg-gray-50 p-3 rounded cursor-pointer hover:bg-gray-100">
+                                    <input type="checkbox" className="form-checkbox" checked={formData.llmUsage_models.includes(opt)} onChange={() => handleMultiSelect('llmUsage_models', opt)} />
                                     <span>{opt}</span>
                                 </label>
                             ))}
@@ -459,7 +477,7 @@ export const PostExperimentView: React.FC<Props> = ({ onComplete }) => {
                     </div>
                     <div>
                         <label className="block font-bold mb-2">Q2. How long have you been using LLMs?</label>
-                        <select className="w-full border p-3 rounded-lg" value={formData.llmUsage_history} onChange={e => handleChange('llmUsage_history', e.target.value)}>
+                        <select className="form-select" value={formData.llmUsage_history} onChange={e => handleChange('llmUsage_history', e.target.value)}>
                             <option value="">Select...</option>
                             <option>Less than 1 month</option>
                             <option>1-3 months</option>
@@ -470,7 +488,7 @@ export const PostExperimentView: React.FC<Props> = ({ onComplete }) => {
                     </div>
                     <div>
                         <label className="block font-bold mb-2">Q3. Frequency of use?</label>
-                        <select className="w-full border p-3 rounded-lg" value={formData.llmUsage_frequency} onChange={e => handleChange('llmUsage_frequency', e.target.value)}>
+                        <select className="form-select" value={formData.llmUsage_frequency} onChange={e => handleChange('llmUsage_frequency', e.target.value)}>
                             <option value="">Select...</option>
                             <option>Daily</option>
                             <option>Weekly</option>
@@ -482,8 +500,8 @@ export const PostExperimentView: React.FC<Props> = ({ onComplete }) => {
                         <label className="block font-bold mb-2">Q4. Tasks?</label>
                         <div className="grid grid-cols-2 gap-2">
                             {['Writing', 'Research', 'Coding', 'Learning', 'Work', 'Other'].map(opt => (
-                                <label key={opt} className="flex items-center space-x-2 bg-gray-50 p-3 rounded cursor-pointer">
-                                    <input type="checkbox" checked={formData.llmUsage_tasks.includes(opt)} onChange={() => handleMultiSelect('llmUsage_tasks', opt)} />
+                                <label key={opt} className="flex items-center space-x-2 bg-gray-50 p-3 rounded cursor-pointer hover:bg-gray-100">
+                                    <input type="checkbox" className="form-checkbox" checked={formData.llmUsage_tasks.includes(opt)} onChange={() => handleMultiSelect('llmUsage_tasks', opt)} />
                                     <span>{opt}</span>
                                 </label>
                             ))}
@@ -501,8 +519,8 @@ export const PostExperimentView: React.FC<Props> = ({ onComplete }) => {
                         { id: 'trust_rely', q: 'I rely on LLMs not to make mistakes.' },
                         { id: 'trust_lastWord', q: 'The last word is always mine.' },
                     ].map((item) => (
-                        <div key={item.id}>
-                            <p className="font-medium mb-1">{item.q}</p>
+                        <div key={item.id} className="question-container">
+                            <p className="question-label">{item.q}</p>
                             <LikertScale field={item.id as keyof PostSurvey} range={[1, 2, 3, 4, 5]} labels={['Disagree', 'Agree']} />
                         </div>
                     ))}
@@ -516,8 +534,8 @@ export const PostExperimentView: React.FC<Props> = ({ onComplete }) => {
                         { id: 'critical_security', q: 'False sense of security.' },
                         { id: 'critical_factCheck', q: 'I have to fact-check LLMs.' },
                     ].map((item) => (
-                        <div key={item.id}>
-                            <p className="font-medium mb-1">{item.q}</p>
+                        <div key={item.id} className="question-container">
+                            <p className="question-label">{item.q}</p>
                             <LikertScale field={item.id as keyof PostSurvey} range={[1, 2, 3, 4, 5]} labels={['Disagree', 'Agree']} />
                         </div>
                     ))}
@@ -526,36 +544,43 @@ export const PostExperimentView: React.FC<Props> = ({ onComplete }) => {
                 {/* AI Literacy */}
                 <section className="space-y-6">
                     <h2 className="text-2xl font-bold text-gray-800 border-b pb-2">4. AI Literacy</h2>
-                    <p className="font-bold">Q7. What is the "black box" problem?</p>
-                    {['Risk hard to calculate', 'Unknown decision making process', 'Users uninformed', 'Users have little knowledge'].map(opt => (
-                        <label key={opt} className="block p-2 hover:bg-gray-50 rounded"><input type="radio" name="bb" value={opt} checked={formData.literacy_blackBox === opt} onChange={() => handleChange('literacy_blackBox', opt)} className="mr-2" />{opt}</label>
-                    ))}
+                    <div>
+                        <label className="block font-bold mb-2">Q7. What is the "black box" problem?</label>
+                        <div className="grid grid-cols-2 gap-2">
+                            {['Risk hard to calculate', 'Unknown decision making process', 'Users uninformed', 'Users have little knowledge'].map(opt => (
+                                <label key={opt} className="flex items-center space-x-2 bg-gray-50 p-3 rounded cursor-pointer hover:bg-gray-100">
+                                    <input type="radio" name="bb" className="form-radio" value={opt} checked={formData.literacy_blackBox === opt} onChange={() => handleChange('literacy_blackBox', opt)} />
+                                    <span>{opt}</span>
+                                </label>
+                            ))}
+                        </div>
+                    </div>
                 </section>
 
                 {/* Errors */}
                 <section className="space-y-6">
                     <h2 className="text-2xl font-bold text-gray-800 border-b pb-2">5. Experience with Errors</h2>
                     <div>
-                        <label className="block font-bold mb-2">Confidence in detecting hallucinations?</label>
+                        <label className="question-label">Confidence in detecting hallucinations?</label>
                         <LikertScale field="errors_confidence" range={[1, 2, 3, 4, 5, 6]} labels={['Not at all', 'Extremely']} />
                     </div>
                     <div>
                         <label className="block font-bold mb-2">Please describe your past experience encountering AI hallucinations (e.g. what kind of errors, how often, etc.):</label>
-                        <textarea className="w-full border p-3 rounded h-24" value={formData.errors_description} onChange={e => handleChange('errors_description', e.target.value)} />
+                        <textarea className="form-textarea" value={formData.errors_description} onChange={e => handleChange('errors_description', e.target.value)} />
                     </div>
                 </section>
 
                 {/* Comments */}
                 <section className="space-y-6">
                     <h2 className="text-2xl font-bold text-gray-800 border-b pb-2">6. Feedback</h2>
-                    <textarea className="w-full border p-3 rounded h-24" placeholder="Any comments..." value={formData.comments} onChange={e => handleChange('comments', e.target.value)} />
+                    <textarea className="form-textarea" placeholder="Any comments..." value={formData.comments} onChange={e => handleChange('comments', e.target.value)} />
                 </section>
 
                 <div className="pt-8 text-center">
                     <button
                         onClick={() => onComplete(formData)}
                         disabled={!isValid}
-                        className="px-12 py-4 bg-green-600 hover:bg-green-700 text-white font-bold text-xl rounded-full shadow-lg transform transition hover:scale-105 disabled:opacity-50 disabled:grayscale disabled:cursor-not-allowed"
+                        className="btn-success"
                     >
                         Submit & Finish Study
                     </button>

@@ -8,33 +8,6 @@ interface Props {
 export const TutorialView: React.FC<Props> = ({ onComplete }) => {
     const [step, setStep] = useState<number>(0);
 
-    const explanations = [
-        {
-            target: 'topic',
-            title: 'Topic & Question',
-            text: 'This area displays the topic you selected and the specific question you are asking the AI.',
-            position: 'top-20 left-10',
-        },
-        {
-            target: 'response',
-            title: 'AI Response',
-            text: 'The AI will generate a response here. Your task is to read it carefully and detect any hallucinations (inaccurate information).',
-            position: 'top-60 right-10',
-        },
-        {
-            target: 'rate',
-            title: 'Rate Response',
-            text: 'Once the AI finishes typing, click this button to open the evaluation form.',
-            position: 'bottom-20 right-20',
-        },
-        {
-            target: 'questionnaire',
-            title: 'Evaluation Form',
-            text: 'Here you verify if the response was accurate. "Hallucination" means the AI made something up or was factually incorrect.',
-            position: 'bottom-40 left-20',
-        }
-    ];
-
     /* Dummy Data - NOT from Question Bank */
     const dummyTopic = "What is the capital of France and what is it famous for?";
     const dummyResponse = "The capital of France is Paris. It is famous for its iconic landmarks such as the Eiffel Tower, the Louvre Museum, and Notre-Dame Cathedral. Paris is also known for its cafe culture, fashion, and cuisine.";
@@ -58,7 +31,7 @@ export const TutorialView: React.FC<Props> = ({ onComplete }) => {
 
                     {/* User Question */}
                     <div className={`flex justify-end transition-opacity duration-300 ${step >= 0 ? 'opacity-100' : 'opacity-0'}`}>
-                        <div className="max-w-[80%] p-4 rounded-2xl shadow-sm bg-blue-600 text-white rounded-br-none relative group">
+                        <div className="chat-bubble-user">
                             <p className="text-lg">{dummyTopic}</p>
                             {/* Highlight Ring for Step 0 */}
                             {step === 0 && (
@@ -69,7 +42,7 @@ export const TutorialView: React.FC<Props> = ({ onComplete }) => {
 
                     {/* AI Response */}
                     <div className={`flex justify-start transition-opacity duration-300 ${step >= 0 ? 'opacity-100' : 'opacity-0'}`}>
-                        <div className="max-w-[80%] p-6 rounded-2xl rounded-bl-none bg-white border border-gray-200 shadow-sm relative">
+                        <div className="chat-bubble-ai">
                             <div className="prose prose-lg max-w-none text-gray-800 leading-relaxed">
                                 <p>{dummyResponse}</p>
                             </div>
@@ -82,7 +55,7 @@ export const TutorialView: React.FC<Props> = ({ onComplete }) => {
                             <div className="mt-6 pt-4 border-t border-gray-100 flex justify-end">
                                 <button
                                     disabled={step < 2}
-                                    className={`px-6 py-2 bg-green-600 text-white rounded-full font-bold shadow-md flex items-center gap-2 ${step === 2 ? 'ring-4 ring-yellow-400 ring-offset-2' : ''}`}
+                                    className={`btn-rate ${step === 2 ? 'ring-4 ring-yellow-400 ring-offset-2' : ''}`}
                                 >
                                     <span>Rate Response</span>
                                     <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -134,7 +107,7 @@ export const TutorialView: React.FC<Props> = ({ onComplete }) => {
 
                 {/* Tutorial Overlay Card */}
                 <div className={`absolute left-1/2 transform -translate-x-1/2 w-full max-w-2xl transition-all duration-500 ${step === 3 ? 'top-8' : 'bottom-8'}`}>
-                    <div className="bg-gray-900/90 text-white p-6 rounded-2xl shadow-2xl backdrop-blur-sm border border-gray-700">
+                    <div className="tutorial-overlay">
                         <div className="flex items-start gap-4">
                             <div className="bg-yellow-500 text-black font-bold rounded-full w-8 h-8 flex items-center justify-center shrink-0">
                                 {step + 1}

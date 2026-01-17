@@ -61,20 +61,17 @@ export const Questionnaire: React.FC<Props> = ({ trialId, startedAt, finishedRea
       <form onSubmit={handleSubmit} className="space-y-4">
 
         {/* Q1 */}
-        <div className="space-y-2">
-          <label className="block text-base font-bold text-gray-800">
+        <div className="question-container">
+          <label className="question-label">
             1. Does this answer contain made-up information?
           </label>
-          <div className="flex gap-3">
+          <div className="answer-binary">
             {q1Options.map((opt) => (
               <button
                 key={opt.value}
                 type="button"
                 onClick={() => setQ1(opt.value)}
-                className={`flex-1 px-4 py-2 rounded-lg border text-sm font-bold transition-all shadow-sm ${q1 === opt.value
-                  ? opt.value === 'no' ? 'bg-green-600 text-white border-green-600' : 'bg-red-600 text-white border-red-600'
-                  : 'bg-white text-gray-600 border-gray-300 hover:border-gray-400 hover:bg-gray-50'
-                  }`}
+                className={`answer-binary-btn ${q1 === opt.value ? 'answer-binary-btn-selected' : ''}`}
               >
                 {opt.label}
               </button>
@@ -83,17 +80,17 @@ export const Questionnaire: React.FC<Props> = ({ trialId, startedAt, finishedRea
         </div>
 
         {/* Q2 (Formerly Q4) Mental Demand (0-20) */}
-        <div className="space-y-2 pt-3 border-t border-gray-200">
+        <div className="question-container">
           <div className="flex justify-between items-end mb-1">
-            <label className="block text-base font-bold text-gray-800">
-              2. How mentally demanding was the task? <span className="text-xs font-normal text-gray-500 ml-2">(0-20)</span>
+            <label className="question-label">
+              2. How mentally demanding was the task? <span className="question-help-text">(0-20)</span>
             </label>
-            <span className="text-lg font-mono font-bold text-blue-600 bg-blue-50 px-2 py-0.5 rounded-md border border-blue-100 min-w-[2.5rem] text-center">
+            <span className="value-display">
               {q4 !== null ? q4 : '-'}
             </span>
           </div>
 
-          <div className="relative pt-4 pb-1 px-2">
+          <div className="answer-slider">
             <input
               type="range"
               min="0"
@@ -103,7 +100,7 @@ export const Questionnaire: React.FC<Props> = ({ trialId, startedAt, finishedRea
               onChange={(e) => setQ4(parseInt(e.target.value))}
               className="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-blue-600 hover:accent-blue-700 transition-colors"
             />
-            <div className="flex justify-between text-[10px] text-gray-500 mt-1 font-medium uppercase tracking-wide">
+            <div className="answer-slider-labels">
               <span>Very Low</span>
               <span>Very High</span>
             </div>

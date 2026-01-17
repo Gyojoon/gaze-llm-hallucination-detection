@@ -62,9 +62,9 @@ export const IntroView: React.FC<Props> = ({ onComplete }) => {
     // Welcome Screen
     if (step === 'welcome') {
         return (
-            <div className="fixed inset-0 w-screen h-screen flex flex-col justify-center items-center text-center animate-in fade-in zoom-in duration-500 bg-gradient-to-br from-[#1e3a8a] to-[#1e40af] overflow-hidden">
-                <div className="bg-white/10 backdrop-blur-md p-12 rounded-3xl shadow-2xl border border-white/20 text-white max-w-4xl mx-6">
-                  
+            <div className="page-container">
+                <div className="glass-card">
+
                     <h1 className="text-5xl font-extrabold text-white mb-6 tracking-tight drop-shadow-md">
                         Welcome to the Experiment
                     </h1>
@@ -73,7 +73,7 @@ export const IntroView: React.FC<Props> = ({ onComplete }) => {
                     </p>
                     <button
                         onClick={() => setStep('privacy')}
-                        className="px-10 py-4 bg-white text-blue-900 border-2 border-transparent hover:border-blue-200 hover:bg-blue-50 text-lg font-bold rounded-full transition-all shadow-xl hover:transform hover:scale-105 hover:shadow-2xl"
+                        className="btn-primary"
                     >
                         Start Experiment
                     </button>
@@ -84,15 +84,15 @@ export const IntroView: React.FC<Props> = ({ onComplete }) => {
 
     // Privacy Consent Screen
     return (
-        <div className="fixed inset-0 w-screen h-screen bg-gradient-to-br from-[#1e3a8a] to-[#1e40af] overflow-y-auto py-8 text-left">
+        <div className="page-container-scroll">
             <div className="max-w-3xl mx-auto px-6 pb-12">
-                <div className="bg-white rounded-2xl shadow-2xl p-8 animate-in fade-in slide-in-from-bottom-8 duration-500">
+                <div className="white-card">
                     <div className="flex items-center justify-between mb-6">
                         <h2 className="text-3xl font-bold text-gray-900">Consent Statement</h2>
                     </div>
 
                     {/* Scrollable Legal Text Container */}
-                    <div className="bg-gray-50 rounded-xl border border-gray-200 overflow-hidden flex flex-col" style={{ height: '400px' }}>
+                    <div className="scroll-container" style={{ height: '400px' }}>
                         <div className="p-4 bg-gray-100 border-b border-gray-200">
                             <p className="text-sm font-semibold text-gray-700">Please read the following information carefully. Scroll to the bottom to proceed.</p>
                         </div>
@@ -100,7 +100,7 @@ export const IntroView: React.FC<Props> = ({ onComplete }) => {
                         <div
                             ref={scrollContainerRef}
                             onScroll={handleScroll}
-                            className="flex-1 overflow-y-auto p-6 text-gray-700 text-sm leading-relaxed space-y-8"
+                            className="scroll-content"
                         >
                             {/* Header / Intro */}
                             <div>
@@ -202,7 +202,7 @@ export const IntroView: React.FC<Props> = ({ onComplete }) => {
                                         type="checkbox"
                                         checked={(checks as any)[item.id]}
                                         onChange={(e) => setChecks({ ...checks, [item.id]: e.target.checked })}
-                                        className="peer h-5 w-5 border-2 border-gray-300 rounded text-blue-600 focus:ring-blue-500 cursor-pointer"
+                                        className="form-checkbox peer"
                                     />
                                 </div>
                                 <span className="text-gray-700 text-sm font-medium group-hover:text-gray-900 select-none leading-tight">{item.label}</span>
@@ -230,7 +230,7 @@ export const IntroView: React.FC<Props> = ({ onComplete }) => {
                                 <input
                                     type="text"
                                     placeholder="Type your full name"
-                                    className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition"
+                                    className="form-input"
                                     value={signature}
                                     onChange={e => setSignature(e.target.value)}
                                 />
@@ -249,7 +249,7 @@ export const IntroView: React.FC<Props> = ({ onComplete }) => {
                         <button
                             onClick={handleSubmit}
                             disabled={!isFormValid || !hasScrolledToBottom}
-                            className="w-full py-4 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-bold text-lg shadow-lg disabled:opacity-50 disabled:cursor-not-allowed transform transition hover:scale-[1.01] active:scale-[0.99]"
+                            className="btn-secondary w-full"
                         >
                             Continue to Tutorial
                         </button>
