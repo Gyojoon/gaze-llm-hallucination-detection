@@ -104,7 +104,9 @@ question-answer-pairs/output
 # Data and output files
 *.csv
 *.parquet
+*.json
 *.json.bak
+*.png
 
 # Documentation builds (if using sphinx or similar)
 docs/_build/
