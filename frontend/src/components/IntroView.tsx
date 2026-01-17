@@ -64,16 +64,12 @@ export const IntroView: React.FC<Props> = ({ onComplete }) => {
         return (
             <div className="fixed inset-0 w-screen h-screen flex flex-col justify-center items-center text-center animate-in fade-in zoom-in duration-500 bg-gradient-to-br from-[#1e3a8a] to-[#1e40af] overflow-hidden">
                 <div className="bg-white/10 backdrop-blur-md p-12 rounded-3xl shadow-2xl border border-white/20 text-white max-w-4xl mx-6">
-                    <div className="mb-8 relative inline-block">
-                        <div className="absolute inset-0 bg-blue-400 blur-2xl rounded-full opacity-30 animate-pulse"></div>
-                        <span className="relative text-8xl drop-shadow-lg">👁️</span>
-                    </div>
+                  
                     <h1 className="text-5xl font-extrabold text-white mb-6 tracking-tight drop-shadow-md">
-                        Gaze & LLM
+                        Welcome to the Experiment
                     </h1>
                     <p className="text-xl text-blue-100 mb-10 max-w-2xl mx-auto leading-relaxed font-light">
-                        We are conducting a research experiment to observe how people read and
-                        interact with AI-generated content. We will be tracking your <strong className="text-white font-bold">eye movements</strong>.
+                        We are conducting a research experiment to observe how people read and interact with AI-generated content. We will be tracking your eye movements.
                     </p>
                     <button
                         onClick={() => setStep('privacy')}
