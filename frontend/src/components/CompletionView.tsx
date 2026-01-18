@@ -3,7 +3,7 @@ import React from 'react';
 export const CompletionView: React.FC = () => {
     return (
         <div className="page-container">
-            <div className="glass-card">\n
+            <div className="glass-card">
 
                 <h1 className="text-5xl font-extrabold text-white mb-6 tracking-tight drop-shadow-md mt-8">
                     All Finished!
