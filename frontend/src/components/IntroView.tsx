@@ -99,7 +99,7 @@ export const IntroView: React.FC<Props> = ({ onComplete }) => {
                             Data Collection
                         </h3>
                         <p className="text-sm text-gray-700 leading-relaxed">
-                            Demographic information, eye-tracking data, response accuracy & confidence, and session metadata.
+                            Demographic information, eye-tracking data (fixation points, saccades, pupil dilation, gaze trajectory), response data (trustworthiness, confidence, accuracy), and session metadata.
                         </p>
                     </section>
 
@@ -123,9 +123,10 @@ export const IntroView: React.FC<Props> = ({ onComplete }) => {
                             Important: Eye Tracking
                         </h3>
                         <p className="text-gray-700 leading-relaxed text-sm">
-                            We will be tracking your eye movements during this experiment. Please check the connection status in the top right corner.
-                            If the connection to the eye tracker is lost (red status),
+                            We will be tracking your eye movements during this experiment. 
+                            Please check the connection status in the top right corner. If the connection to the eye tracker is lost (red status),
                             <strong> please notify the experimenter immediately</strong>.
+                            Also, please try to keep your head still and look at the screen.
                         </p>
                     </section>
 
