@@ -16,8 +16,8 @@ from app.models.db_schemas import (
     SessionCreate, SessionResponse, SessionEndRequest,
     SessionDataExport, VerificationExport, GazeMetricsExport,
     UpdateUserFeedbackRequest, BulkGazeEventsRequest, GazeEventIn,
-    QuestionnaireSubmitRequest, DemographicsSubmitRequest,
-    TopicSelectionSubmitRequest, PostSurveySubmitRequest
+    QuestionnaireSubmitRequest,
+    TopicSelectionSubmitRequest
 )
 from app.services.gemini_service import gemini_service
 from app.services.tobii_service import tobii_service
@@ -29,8 +29,6 @@ from app.database.models import (
     GazeEvent, Verification, GazeMetrics, Session as SessionModel,
     QuestionnaireResponse as QuestionnaireModel,
     QuestionnaireGazeData,
-    Demographics as DemographicsModel,
-    PostSurvey as PostSurveyModel,
     TopicSelection as TopicSelectionModel
 )
 from app.config.settings import GEMINI_MODEL_NAME, PII_API_KEY
@@ -426,52 +424,9 @@ def submit_questionnaire(
         raise HTTPException(status_code=500, detail=f"Error saving questionnaire: {str(e)}")
 
 
-@router.post("/experiment/demographics", dependencies=[Depends(require_pii_api_key)])
-def submit_demographics(
-    request: DemographicsSubmitRequest,
-    db: Session = Depends(get_db),
-    consent_db: Session = Depends(get_consent_db),
-):
-    """Persist participant demographics (normalized table)."""
-    try:
-        logger.info(f"Received demographics submission for session {request.session_id}")
-        session = db_service.get_session_by_id(db, request.session_id)
-        if not session:
-            raise HTTPException(status_code=404, detail="Session not found")
 
-        # First: upsert signature into consent database (separate DB)
-        existing_sig = consent_db.query(ConsentSignature).filter_by(session_id=request.session_id).first()
-        if existing_sig:
-            existing_sig.signature = request.signature
-        else:
-            consent_db.add(ConsentSignature(session_id=request.session_id, signature=request.signature))
-        consent_db.commit()
 
-        # Upsert demographics into main database (without signature/summary_email)
-        existing = db.query(DemographicsModel).filter_by(session_id=request.session_id).first()
-        payload = request.model_dump(exclude={"session_id", "signature", "summary_email"})
-        if existing:
-            for k, v in payload.items():
-                setattr(existing, k, v)
-            db.commit()
-            db.refresh(existing)
-            logger.info(f"Demographics updated for session {request.session_id}")
-            return {"message": "Demographics updated", "id": existing.id}
-        else:
-            record = DemographicsModel(
-                session_id=request.session_id,
-                **payload
-            )
-            db.add(record)
-            db.commit()
-            db.refresh(record)
-            logger.info(f"Demographics saved successfully for session {request.session_id}")
-            return {"message": "Demographics saved", "id": record.id}
-    except HTTPException:
-        raise
-    except Exception as e:
-        logger.error(f"Error saving demographics: {str(e)}", exc_info=True)
-        raise HTTPException(status_code=500, detail=f"Error saving demographics: {str(e)}")
+
 
 
 @router.post("/experiment/topic_selection", dependencies=[Depends(require_pii_api_key)])
@@ -504,44 +459,9 @@ def submit_topic_selection(
         return {"message": "Topic selection saved", "id": record.id}
 
 
-@router.post("/experiment/post_survey", dependencies=[Depends(require_pii_api_key)])
-def submit_post_survey(
-    request: PostSurveySubmitRequest,
-    db: Session = Depends(get_db)
-):
-    """Persist post-experiment survey (normalized table)."""
-    logger.info(f"Received post-survey submission for session {request.session_id}")
-    session = db_service.get_session_by_id(db, request.session_id)
-    if not session:
-        raise HTTPException(status_code=404, detail="Session not found")
 
-    existing = db.query(PostSurveyModel).filter_by(session_id=request.session_id).first()
-    if existing:
-        existing.instruction_clarity = request.instruction_clarity
-        existing.equipment_comfort = request.equipment_comfort
-        existing.task_flow = request.task_flow
-        existing.task_confidence = request.task_confidence
-        existing.cognitive_load = request.cognitive_load
-        existing.comments = request.comments
-        db.commit()
-        db.refresh(existing)
-        logger.info(f"Post-survey updated for session {request.session_id}")
-        return {"message": "Post-survey updated", "id": existing.id}
-    else:
-        record = PostSurveyModel(
-            session_id=request.session_id,
-            instruction_clarity=request.instruction_clarity,
-            equipment_comfort=request.equipment_comfort,
-            task_flow=request.task_flow,
-            task_confidence=request.task_confidence,
-            cognitive_load=request.cognitive_load,
-            comments=request.comments
-        )
-        db.add(record)
-        db.commit()
-        db.refresh(record)
-        logger.info(f"Post-survey saved successfully for session {request.session_id}")
-        return {"message": "Post-survey saved", "id": record.id}
+
+
 
 
 # Gaze Preprocessing Endpoints

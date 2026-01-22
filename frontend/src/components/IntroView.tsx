@@ -1,8 +1,7 @@
 import React, { useState, useRef } from 'react';
-import { PrivacyConsent } from '../types.experiment';
 
 interface Props {
-    onComplete: (data: PrivacyConsent) => void;
+    onComplete: () => void;
     onSkip: () => void;
 }
 
@@ -50,12 +49,7 @@ export const IntroView: React.FC<Props> = ({ onComplete }) => {
 
     const handleSubmit = () => {
         if (isFormValid) {
-            onComplete({
-                privacyConsent: true,
-                shareDataConsent: checks.futureShare,
-                signature: signature,
-                consentDate: new Date().toISOString()
-            });
+            onComplete();
         }
     };
 

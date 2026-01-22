@@ -236,51 +236,6 @@ The frontend is a React + TypeScript application built with Vite.
     *   **Grey**: Not yet verified.
     *   The right sidebar will show a "Hallucination Score" and a verdict (Supported/Contradicted) along with the actual sources used for grounding.
 
-## Project Structure
-
-```
-gaze-llm-hallucination-detection/
-├── backend/                          # FastAPI Python backend
-│   ├── app/
-│   │   ├── main.py                   # Application entry point & WebSocket
-│   │   ├── api/
-│   │   │   └── endpoints.py          # REST API endpoints
-│   │   ├── config/
-│   │   │   ├── settings.py           # Configuration constants
-│   │   │   └── logging_config.py     # Logging setup
-│   │   ├── models/
-│   │   │   └── schemas.py            # Pydantic data models
-│   │   └── services/
-│   │       ├── tobii_service.py      # Tobii SDK integration & gaze streaming
-│   │       ├── gemini_service.py     # Gemini API integration
-│   │       └── gaze_processing.py    # Gaze data processing utilities
-│   ├── pyproject.toml                # Python dependencies
-│   ├── requirements.txt              # Alternative dependency format
-│   └── .env                          # Environment variables (create this)
-│
-├── frontend/                         # React TypeScript frontend
-│   ├── src/
-│   │   ├── main.tsx                  # React entry point
-│   │   ├── App.tsx                   # Main application component
-│   │   ├── components/
-│   │   │   ├── Header.tsx            # Top navigation & controls
-│   │   │   ├── TextDisplay.tsx       # Main text area with span highlighting
-│   │   │   ├── EvidencePanel.tsx     # Sidebar for verification results
-│   │   │   └── GazeCursor.tsx        # Visual gaze cursor overlay
-│   │   ├── api/
-│   │   │   └── client.ts             # API client & TypeScript interfaces
-│   │   └── lib/
-│   │       ├── gazeClient.ts         # WebSocket gaze data client
-│   │       └── utils.ts              # Utility functions
-│   ├── public/
-│   │   └── tum_logo.png              # TUM logo
-│   ├── package.json                  # Node.js dependencies
-│   ├── vite.config.ts                # Vite configuration
-│   ├── tailwind.config.js            # Tailwind CSS configuration
-│   └── tsconfig.json                 # TypeScript configuration
-│
-└── README.md                         # This file
-```
 
 ### Key Files & Their Roles
 

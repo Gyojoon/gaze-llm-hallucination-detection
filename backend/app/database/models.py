@@ -450,70 +450,10 @@ class UserGazeData(Base):
     )
 
 
-class Demographics(Base):
-    """
-    Stores participant demographics for a session in a normalized table
-    instead of embedding into `sessions.session_metadata`.
-    """
-    __tablename__ = "demographics"
-
-    id = Column(Integer, primary_key=True, index=True)
-    session_id = Column(Integer, ForeignKey("sessions.id", ondelete="CASCADE"), nullable=False, index=True, unique=True)
-
-    age = Column(Integer, nullable=False)
-    gender = Column(String(50), nullable=False)
-    gender_self_describe = Column(String(100))
-    race = Column(String(50))
-    race_other = Column(String(100))
-
-    education = Column(String(100), nullable=False)
-    education_other = Column(String(200))
-    field_of_study = Column(String(100), nullable=False)
-    field_of_study_other = Column(String(200))
-    english_proficiency = Column(String(50), nullable=False)
-    llm_usage_frequency = Column(String(50), nullable=False)
-    ai_trust = Column(String(50), nullable=False)
-    ai_hallucination_experience = Column(String(50), nullable=False)
-    vision_conditions = Column(JSON, nullable=False)
-    vision_condition_other = Column(String(200))
-    privacy_consent = Column(Boolean, nullable=False)
-    share_data_consent = Column(Boolean, nullable=False)
-    summary_consent = Column(Boolean, nullable=True)
-    consent_date = Column(String(50), nullable=False)
-
-    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
-
-    session = relationship("Session", backref="demographics", uselist=False)
-
-    __table_args__ = (
-        Index('idx_demographics_session_unique', 'session_id', unique=True),
-    )
 
 
-class PostSurvey(Base):
-    """
-    Stores post-experiment survey responses in a normalized table.
-    Likert-style questions are stored as integers (1-5) when applicable.
-    """
-    __tablename__ = "post_surveys"
 
-    id = Column(Integer, primary_key=True, index=True)
-    session_id = Column(Integer, ForeignKey("sessions.id", ondelete="CASCADE"), nullable=False, index=True, unique=True)
 
-    instruction_clarity = Column(String(40), nullable=False)
-    equipment_comfort = Column(String(40), nullable=False)
-    task_flow = Column(String(40), nullable=False)
-    task_confidence = Column(String(40), nullable=False)
-    cognitive_load = Column(String(50), nullable=False)
-    comments = Column(Text)
-
-    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
-
-    session = relationship("Session", backref="post_survey", uselist=False)
-
-    __table_args__ = (
-        Index('idx_post_survey_session_unique', 'session_id', unique=True),
-    )
 
 
 class TopicSelection(Base):

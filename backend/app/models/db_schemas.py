@@ -109,68 +109,7 @@ class QuestionnaireSubmitRequest(BaseModel):
     questionnaire_gaze_points: Optional[List[dict]] = None
 
 
-class DemographicsSubmitRequest(BaseModel):
-    session_id: int
-    age: int
-    gender: str
-    gender_self_describe: Optional[str] = None
-    race: Optional[str] = None
-    race_other: Optional[str] = None
-    education: str
-    education_other: Optional[str] = None
-    field_of_study: str
-    field_of_study_other: Optional[str] = None
-    occupation: Optional[str] = None
-    primary_language: Optional[str] = None
-    english_proficiency: Optional[str] = None
-    
-    # Eye Tracking & Vision
-    eye_tracker_experience: Optional[str] = None
-    vision_correction: Optional[str] = None
-    vision_correction_sphere: Optional[str] = None
-    vision_correction_cylinder: Optional[str] = None
-    vision_correction_axis: Optional[str] = None
-    
-    color_blindness: Optional[str] = None
-    color_blindness_type: Optional[str] = None
-    
-    eye_conditions: Optional[List[str]] = None
-    eye_conditions_other: Optional[str] = None
-    
-    makeup: Optional[str] = None
-    makeup_other: Optional[str] = None
-    
-    handedness: Optional[str] = None
-    handedness_other: Optional[str] = None
-    
-    dominant_eye: Optional[str] = None
-    
-    eye_color: Optional[str] = None
-    eye_color_other: Optional[str] = None
-    
-    contacts_last_24h: Optional[str] = None
-    contacts_during_exp: Optional[str] = None
-    
-    eye_condition_awareness: Optional[str] = None
-    eye_condition_name: Optional[str] = None
-    
-    eye_operation: Optional[str] = None
-    eye_operation_name: Optional[str] = None
 
-    llm_usage_frequency: Optional[str] = None
-    ai_trust: Optional[str] = None
-    ai_hallucination_experience: Optional[str] = None
-    
-    # Legacy?
-    vision_conditions: Optional[List[str]] = None
-    vision_condition_other: Optional[str] = None
-
-    privacy_consent: bool
-    share_data_consent: bool
-    summary_consent: Optional[bool] = None
-    summary_email: Optional[str] = None
-    signature: str
-    consent_date: str
 
 
 class TopicSelectionSubmitRequest(BaseModel):
@@ -178,35 +117,4 @@ class TopicSelectionSubmitRequest(BaseModel):
     selected_topic_ids: List[int]
 
 
-class PostSurveySubmitRequest(BaseModel):
-    session_id: int
-    llm_usage_models: List[str]
-    llm_usage_models_other: Optional[str] = None
-    llm_usage_history: str
-    llm_usage_frequency: str
-    llm_usage_tasks: List[str]
-    llm_usage_tasks_other: Optional[str] = None
-    
-    trust_dismay: str
-    trust_wellbeing: str
-    trust_prompting: str
-    trust_rely: str
-    trust_last_word: str
-    trust_more_than_people: str
-    
-    critical_reliant: str
-    critical_security: str
-    critical_exposure: str
-    critical_fact_check: str
-    critical_dependent: str
-    
-    literacy_black_box: str
-    
-    tech_understand: str
-    tech_basic: str
-    
-    errors_description: str
-    errors_verification_strategy: str
-    errors_confidence: str
-    
-    comments: Optional[str] = None
+

@@ -2,24 +2,23 @@ import { useEffect, useState } from 'react';
 import { IntroView } from './components/IntroView';
 import { TutorialView } from './components/TutorialView';
 import { TopicSelectionView } from './components/TopicSelectionView';
-import { PostExperimentView } from './components/PostExperimentView';
 import { CompletionView } from './components/CompletionView';
 import { ExperimentRunner } from './components/ExperimentRunner';
 import { ConnectionStatus } from './components/ConnectionStatus';
-import type { TrialItem, PostSurvey, PrivacyConsent } from './types.experiment';
+import type { TrialItem } from './types.experiment';
 import { getTrialsForParticipant } from './lib/latinSquare.experiment';
 import { createSession, endSession } from './api/session';
-import { submitTopicSelection, submitPostSurvey } from './api/experiment';
+import { submitTopicSelection } from './api/experiment';
 import { debug } from './lib/logger';
 
 function App() {
   // Always use project flow by default
-  const [step, setStep] = useState<'intro' | 'tutorial' | 'topics' | 'experiment' | 'post' | 'completed'>('intro');
+  const [step, setStep] = useState<'intro' | 'tutorial' | 'topics' | 'experiment' | 'completed'>('intro');
   const [selectedTopicIds, setSelectedTopicIds] = useState<number[] | null>(null);
   const [sessionId, setSessionId] = useState<number | null>(null);
   const [trials, setTrials] = useState<TrialItem[]>([]);
   const [participantId] = useState<string>(() => `P-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`);
-  const [consentData, setConsentData] = useState<PrivacyConsent | null>(null);
+
 
   // Create session on mount
   useEffect(() => {
@@ -39,10 +38,7 @@ function App() {
     })();
   }, [participantId]);
 
-  const handleIntroComplete = async (d: PrivacyConsent) => {
-    // Save consent data for later submission
-    console.log('Intro complete, proceeding to tutorial. Consent data:', d);
-    setConsentData(d);
+  const handleIntroComplete = async () => {
     setStep('tutorial');
   };
 
@@ -95,8 +91,17 @@ function App() {
     setStep('experiment');
   };
 
-  const handleExperimentComplete = () => {
-    setStep('post');
+  const handleExperimentComplete = async () => {
+    // End the session when experiment is complete
+    if (sessionId) {
+      try {
+        await endSession(sessionId);
+        debug('Session ended');
+      } catch (e) {
+        console.error('Failed to end session:', e);
+      }
+    }
+    setStep('completed');
   };
 
   const handleSkipToNext = () => {
@@ -109,36 +114,6 @@ function App() {
       const generatedTrials = getTrialsForParticipant(participantId, selectedTopicIds || [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
       setTrials(generatedTrials);
       setStep('experiment');
-    } else if (step === 'post') {
-      // Complete the experiment
-      // Complete the experiment
-      setStep('completed');
-    }
-  };
-
-  const handlePostSurveySubmit = async (survey: PostSurvey) => {
-    if (sessionId) {
-      try {
-        debug('Submitting post-survey for session:', sessionId);
-        if (!consentData) {
-          console.error('Missing consent data! Submitting without it might fail.');
-        }
-        await submitPostSurvey(sessionId, survey, consentData);
-        debug('Post-survey saved successfully');
-        await endSession(sessionId);
-        debug('Session ended');
-        setStep('completed');
-      } catch (e) {
-        console.error('Failed to save post-survey or end session:', e);
-        // alert('Failed to submit. Please contact the researcher.');
-        // Proceed to completed step regardless of error, as requested by user
-        setStep('completed');
-      }
-    } else {
-      console.error('No session ID available when saving post-survey');
-      // alert('Session not found. Please contact the researcher.');
-      // Proceed to completed step regardless of error
-      setStep('completed');
     }
   };
 
@@ -161,9 +136,7 @@ function App() {
           onComplete={handleExperimentComplete}
         />
       )}
-      {step === 'post' && (
-        <PostExperimentView onComplete={handlePostSurveySubmit} />
-      )}
+
       {step === 'completed' && (
         <CompletionView />
       )}
