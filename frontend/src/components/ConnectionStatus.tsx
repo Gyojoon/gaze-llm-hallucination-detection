@@ -17,10 +17,10 @@ export function ConnectionStatus() {
   useEffect(() => {
     const checkConnection = async () => {
       const baseUrl = import.meta.env.VITE_BACKEND_URL || 'http://localhost:8002';
-      
+
       // Check backend health
       try {
-        const healthRes = await fetch(`${baseUrl}/api/health`, { 
+        const healthRes = await fetch(`${baseUrl}/api/health`, {
           method: 'GET',
           signal: AbortSignal.timeout(3000)
         });
@@ -46,7 +46,7 @@ export function ConnectionStatus() {
           eyeTracker: eyeTrackerOk ? 'connected' : 'disconnected',
           backendUrl: baseUrl
         });
-      } catch (error) {
+      } catch {
         setStatus(prev => ({
           ...prev,
           backend: 'disconnected',
@@ -134,7 +134,7 @@ export function ConnectionStatus() {
             {anyDisconnected && (
               <div className="pt-2 border-t border-gray-200">
                 <div className="text-xs text-red-600 space-y-1">
-                  <p className="font-medium">⚠️ Troubleshooting:</p>
+                  <p className="font-medium">Troubleshooting:</p>
                   {status.backend === 'disconnected' && (
                     <p>• Check backend is running on port 8002</p>
                   )}
