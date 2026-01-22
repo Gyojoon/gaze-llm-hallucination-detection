@@ -197,7 +197,8 @@ class QuestionnaireResponse(Base):
     # Q2: Extent of Hallucination
     q2_extent = Column(String(50))  # 'small_detail' | 'some_parts' | 'about_half' | 'most_of_it' | 'almost_everything' | null (if Q1 is 'no')
     # Q3: Confidence
-    q3_confidence = Column(Integer, nullable=False)  # 1..5
+    q3_confidence = Column(Integer, nullable=True)  # 1..5
+    q4_mental_demand = Column(Integer, nullable=True)  # 0..20
 
     started_at_ms = Column(Float)
     finished_reading_at_ms = Column(Float)
@@ -461,6 +462,9 @@ class Demographics(Base):
 
     age = Column(Integer, nullable=False)
     gender = Column(String(50), nullable=False)
+    gender_self_describe = Column(String(100))
+    race = Column(String(50))
+    race_other = Column(String(100))
 
     education = Column(String(100), nullable=False)
     education_other = Column(String(200))

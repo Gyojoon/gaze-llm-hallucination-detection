@@ -32,7 +32,7 @@ export const TopicSelectionView: React.FC<Props> = ({ onConfirm, onSkip }) => {
     const isValid = selectedIds.length === 12 && coreCount >= 4;
 
     return (
-        <div className="max-w-4xl mx-auto px-4 py-12 animate-in fade-in slide-in-from-bottom-8 duration-500">
+        <div className="content-container">
             <div className="flex items-center justify-between mb-10">
                 <div className="flex-1 text-center">
                     <h1 className="text-3xl font-bold text-gray-900 mb-4">Select Your Topics</h1>
@@ -41,9 +41,18 @@ export const TopicSelectionView: React.FC<Props> = ({ onConfirm, onSkip }) => {
                         You must choose at least <span className="font-bold text-blue-600">4 Core Topics</span> (Lectures 1-3).
                     </p>
                 </div>
+                {onSkip && (
+                    <button
+                        onClick={onSkip}
+                        className="px-4 py-2 bg-orange-500 text-white rounded-lg font-medium hover:bg-orange-600 transition-colors absolute right-4 top-4"
+                        title="Skip selection"
+                    >
+                        Skip
+                    </button>
+                )}
             </div>
 
-            <div className="sticky top-4 z-10 bg-white/80 backdrop-blur-md p-4 rounded-2xl shadow-sm border border-gray-200 mb-8 flex justify-between items-center">
+            <div className="sticky-bar">
                 <div className="flex gap-6 text-sm font-medium">
                     <div className={`${coreCount >= 4 ? 'text-green-600' : 'text-orange-500'}`}>
                         Core Topics: {coreCount} / 4+
@@ -55,10 +64,7 @@ export const TopicSelectionView: React.FC<Props> = ({ onConfirm, onSkip }) => {
                 <button
                     onClick={() => isValid && onConfirm(selectedIds)}
                     disabled={!isValid}
-                    className={`px-8 py-2 rounded-full font-bold transition-all transform ${isValid
-                        ? 'bg-blue-600 text-white hover:bg-blue-700 hover:scale-105 shadow-md'
-                        : 'bg-gray-200 text-gray-400 cursor-not-allowed'
-                        }`}
+                    className={`btn-action ${!isValid ? '' : ''}`}
                 >
                     Start Experiment
                 </button>
@@ -76,10 +82,7 @@ export const TopicSelectionView: React.FC<Props> = ({ onConfirm, onSkip }) => {
                             <button
                                 key={q.questionId}
                                 onClick={() => toggleSelection(q.questionId)}
-                                className={`p-4 rounded-xl border-2 text-left transition-all ${selectedIds.includes(q.questionId)
-                                    ? 'border-blue-500 bg-blue-50 shadow-md'
-                                    : 'border-gray-100 bg-white hover:border-blue-200 hover:shadow-sm'
-                                    }`}
+                                className={selectedIds.includes(q.questionId) ? 'topic-card-selected' : 'topic-card'}
                             >
                                 <div className="flex justify-between items-start mb-2">
                                     <span className="text-xs font-bold text-yellow-600 bg-yellow-100 px-2 py-1 rounded-md">

@@ -5,3 +5,304 @@
 body {
   @apply bg-slate-50 text-slate-900;
 }
+
+/* ===========================================
+   PAGE LAYOUTS
+   =========================================== */
+
+.page-container {
+  @apply fixed inset-0 w-screen h-screen flex flex-col justify-center items-center text-center bg-gradient-to-br from-[#1e3a8a] to-[#1e40af] overflow-hidden;
+  animation: fadeIn 0.5s ease-in;
+}
+
+.page-container-scroll {
+  @apply fixed inset-0 w-screen h-screen bg-gradient-to-br from-[#1e3a8a] to-[#1e40af] overflow-y-auto py-8 text-left;
+}
+
+.content-container {
+  @apply max-w-4xl mx-auto px-4 py-12;
+  animation: slideInBottom 0.5s ease-out;
+}
+
+/* ===========================================
+   CARDS
+   =========================================== */
+
+.glass-card {
+  @apply bg-white/10 backdrop-blur-md p-12 rounded-3xl shadow-2xl border border-white/20 text-white max-w-4xl mx-6;
+}
+
+.white-card {
+  @apply bg-white rounded-2xl shadow-2xl p-8;
+  animation: slideInBottom 0.5s ease-out;
+}
+
+.topic-card {
+  @apply p-4 rounded-xl border-2 border-gray-100 bg-white text-left transition-all hover:border-blue-200 hover:shadow-sm cursor-pointer;
+}
+
+.topic-card-selected {
+  @apply p-4 rounded-xl border-2 border-blue-500 bg-blue-50 shadow-md text-left transition-all cursor-pointer;
+}
+
+/* ===========================================
+   BUTTONS
+   =========================================== */
+
+.btn-primary {
+  @apply px-10 py-4 bg-white text-blue-900 border-2 border-transparent hover:border-blue-200 hover:bg-blue-50 text-lg font-bold rounded-full transition-all shadow-xl hover:transform hover:scale-105 hover:shadow-2xl;
+}
+
+.btn-secondary {
+  @apply px-8 py-4 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-bold text-lg shadow-lg transition-all hover:scale-[1.01] active:scale-[0.99] disabled:opacity-50 disabled:cursor-not-allowed;
+}
+
+.btn-success {
+  @apply px-12 py-4 bg-green-600 hover:bg-green-700 text-white font-bold text-xl rounded-full shadow-lg transform transition hover:scale-105 disabled:opacity-50 disabled:grayscale disabled:cursor-not-allowed;
+}
+
+.btn-action {
+  @apply px-8 py-2 rounded-full font-bold transition-all transform bg-blue-600 text-white hover:bg-blue-700 hover:scale-105 shadow-md disabled:bg-gray-200 disabled:text-gray-400 disabled:cursor-not-allowed disabled:hover:scale-100;
+}
+
+.btn-rate {
+  @apply px-6 py-2 bg-green-600 text-white rounded-full font-bold shadow-md flex items-center gap-2;
+}
+
+/* ===========================================
+   FORM ELEMENTS
+   =========================================== */
+
+.form-input {
+  @apply w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition;
+}
+
+.form-select {
+  @apply w-full border border-gray-300 p-3 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none;
+}
+
+.form-checkbox {
+  @apply h-5 w-5 border-2 border-gray-300 rounded text-blue-600 focus:ring-blue-500 cursor-pointer;
+}
+
+.form-radio {
+  @apply w-5 h-5 text-blue-600 border-gray-300 focus:ring-blue-500;
+}
+
+.form-textarea {
+  @apply w-full border border-gray-300 p-3 rounded-lg h-24 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none;
+}
+
+.form-label {
+  @apply block text-sm font-bold text-gray-700 mb-2;
+}
+
+.form-section {
+  @apply space-y-6;
+}
+
+/* ===========================================
+   HEADERS AND SECTIONS
+   =========================================== */
+
+.section-header-blue {
+  @apply bg-gradient-to-r from-indigo-600 to-purple-700 p-8 text-white rounded-t-2xl -mx-8 -mt-8 mb-8;
+}
+
+.section-header-green {
+  @apply bg-gradient-to-r from-green-600 to-teal-700 p-8 text-white rounded-t-2xl -mx-8 -mt-8 mb-8;
+}
+
+.section-header-info {
+  @apply bg-blue-100 p-8 rounded-t-2xl -mx-8 -mt-8 mb-8 border-b border-blue-200;
+}
+
+.section-title {
+  @apply text-xl font-bold text-gray-800 border-b pb-2;
+}
+
+.section-title-lg {
+  @apply text-2xl font-bold text-gray-800 border-b pb-2;
+}
+
+/* ===========================================
+   CHAT BUBBLES
+   =========================================== */
+
+.chat-bubble-user {
+  @apply max-w-[80%] p-4 rounded-2xl shadow-sm bg-blue-600 text-white rounded-br-none relative;
+}
+
+.chat-bubble-ai {
+  @apply max-w-[80%] p-6 rounded-2xl rounded-bl-none bg-white border border-gray-200 shadow-sm relative;
+}
+
+/* ===========================================
+   TUTORIAL OVERLAY
+   =========================================== */
+
+.tutorial-overlay {
+  @apply bg-gray-900/90 text-white p-6 rounded-2xl shadow-2xl backdrop-blur-sm border border-gray-700;
+}
+
+/* ===========================================
+   STICKY BARS
+   =========================================== */
+
+.sticky-bar {
+  @apply sticky top-4 z-10 bg-white/80 backdrop-blur-md p-4 rounded-2xl shadow-sm border border-gray-200 mb-8 flex justify-between items-center;
+}
+
+/* ===========================================
+   SCROLLABLE CONTAINERS
+   =========================================== */
+
+.scroll-container {
+  @apply bg-gray-50 rounded-xl border border-gray-200 overflow-hidden flex flex-col;
+}
+
+.scroll-content {
+  @apply flex-1 overflow-y-auto p-6 text-gray-700 text-sm leading-relaxed space-y-8;
+}
+
+/* ===========================================
+   ANIMATIONS
+   =========================================== */
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes slideInBottom {
+  from {
+    opacity: 0;
+    transform: translateY(2rem);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes slideInRight {
+  from {
+    opacity: 0;
+    transform: translateX(2rem);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.animate-fade-in {
+  animation: fadeIn 0.5s ease-in;
+}
+
+.animate-slide-in-bottom {
+  animation: slideInBottom 0.5s ease-out;
+}
+
+.animate-slide-in-right {
+  animation: slideInRight 0.5s ease-out;
+}
+
+/* ===========================================
+   SURVEY QUESTIONS
+   =========================================== */
+
+.question-container {
+  @apply space-y-2 pt-3;
+}
+
+.question-container:first-child {
+  @apply pt-0;
+}
+
+.question-container:not(:first-child) {
+  @apply border-t border-gray-200;
+}
+
+.question-label {
+  @apply block text-base font-bold text-gray-800;
+}
+
+.question-help-text {
+  @apply text-xs font-normal text-gray-500 ml-2;
+}
+
+/* Binary Yes/No Questions */
+.answer-binary {
+  @apply flex gap-3;
+}
+
+.answer-binary-btn {
+  @apply flex-1 px-4 py-2 rounded-lg border text-sm font-bold transition-all shadow-sm bg-white text-gray-600 border-gray-300 hover:border-gray-400 hover:bg-gray-50;
+}
+
+.answer-binary-btn-selected {
+  @apply bg-blue-600 text-white border-blue-600;
+}
+
+/* Likert Scale Questions */
+.answer-likert {
+  @apply flex flex-col gap-2 my-2;
+}
+
+.answer-likert-labels {
+  @apply flex justify-between px-2 text-xs text-gray-500 font-medium;
+}
+
+.answer-likert-options {
+  @apply flex justify-between items-center bg-gray-50 p-4 rounded-lg;
+}
+
+.answer-likert-option {
+  @apply flex flex-col items-center cursor-pointer hover:scale-110 transition-transform;
+}
+
+.answer-likert-option input[type="radio"] {
+  @apply w-5 h-5 text-blue-600 mb-1 cursor-pointer;
+}
+
+.answer-likert-option span {
+  @apply text-sm font-bold text-gray-700;
+}
+
+/* Slider Questions */
+.answer-slider {
+  @apply relative pt-4 pb-1 px-2;
+}
+
+.answer-slider input[type="range"] {
+  @apply w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-blue-600 hover:accent-blue-700 transition-colors;
+}
+
+.answer-slider-labels {
+  @apply flex justify-between text-[10px] text-gray-500 mt-1 font-medium uppercase tracking-wide;
+}
+
+.value-display {
+  @apply text-lg font-mono font-bold text-blue-600 bg-blue-50 px-2 py-0.5 rounded-md border border-blue-100 min-w-[2.5rem] text-center;
+}
+
+/* Multiple Choice / Radio List */
+.answer-radio-list {
+  @apply space-y-2;
+}
+
+.answer-radio-option {
+  @apply block p-3 hover:bg-gray-50 rounded-lg border border-gray-200 transition-colors cursor-pointer;
+}
+
+.answer-radio-option input[type="radio"] {
+  @apply mr-3 w-4 h-4 text-blue-600 cursor-pointer;
+}

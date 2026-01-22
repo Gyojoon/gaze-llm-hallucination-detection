@@ -99,7 +99,8 @@ class QuestionnaireSubmitRequest(BaseModel):
     trial_id: str
     q1_type: str  # 'no' | 'factual_incorrectness' | 'invention' | 'irrelevant_output' | 'logical_contradiction'
     q2_extent: Optional[str] = None  # 'small_detail' | 'some_parts' | 'about_half' | 'most_of_it' | 'almost_everything' | null (if q1 is 'no')
-    q3_confidence: int  # 1..5
+    q3_confidence: Optional[int] = None  # 1..5
+    q4_mental_demand: Optional[int] = None  # 0..20
     started_at_ms: Optional[float] = None
     finished_reading_at_ms: Optional[float] = None
     submitted_at_ms: Optional[float] = None
@@ -112,16 +113,58 @@ class DemographicsSubmitRequest(BaseModel):
     session_id: int
     age: int
     gender: str
+    gender_self_describe: Optional[str] = None
+    race: Optional[str] = None
+    race_other: Optional[str] = None
     education: str
     education_other: Optional[str] = None
     field_of_study: str
     field_of_study_other: Optional[str] = None
-    english_proficiency: str
-    llm_usage_frequency: str
-    ai_trust: str
-    ai_hallucination_experience: str
-    vision_conditions: List[str]
+    occupation: Optional[str] = None
+    primary_language: Optional[str] = None
+    english_proficiency: Optional[str] = None
+    
+    # Eye Tracking & Vision
+    eye_tracker_experience: Optional[str] = None
+    vision_correction: Optional[str] = None
+    vision_correction_sphere: Optional[str] = None
+    vision_correction_cylinder: Optional[str] = None
+    vision_correction_axis: Optional[str] = None
+    
+    color_blindness: Optional[str] = None
+    color_blindness_type: Optional[str] = None
+    
+    eye_conditions: Optional[List[str]] = None
+    eye_conditions_other: Optional[str] = None
+    
+    makeup: Optional[str] = None
+    makeup_other: Optional[str] = None
+    
+    handedness: Optional[str] = None
+    handedness_other: Optional[str] = None
+    
+    dominant_eye: Optional[str] = None
+    
+    eye_color: Optional[str] = None
+    eye_color_other: Optional[str] = None
+    
+    contacts_last_24h: Optional[str] = None
+    contacts_during_exp: Optional[str] = None
+    
+    eye_condition_awareness: Optional[str] = None
+    eye_condition_name: Optional[str] = None
+    
+    eye_operation: Optional[str] = None
+    eye_operation_name: Optional[str] = None
+
+    llm_usage_frequency: Optional[str] = None
+    ai_trust: Optional[str] = None
+    ai_hallucination_experience: Optional[str] = None
+    
+    # Legacy?
+    vision_conditions: Optional[List[str]] = None
     vision_condition_other: Optional[str] = None
+
     privacy_consent: bool
     share_data_consent: bool
     summary_consent: Optional[bool] = None
@@ -137,9 +180,33 @@ class TopicSelectionSubmitRequest(BaseModel):
 
 class PostSurveySubmitRequest(BaseModel):
     session_id: int
-    instruction_clarity: str  # Likert response
-    equipment_comfort: str  # Likert response
-    task_flow: str  # Likert response
-    task_confidence: str  # Likert response
-    cognitive_load: str  # Cognitive load response
+    llm_usage_models: List[str]
+    llm_usage_models_other: Optional[str] = None
+    llm_usage_history: str
+    llm_usage_frequency: str
+    llm_usage_tasks: List[str]
+    llm_usage_tasks_other: Optional[str] = None
+    
+    trust_dismay: str
+    trust_wellbeing: str
+    trust_prompting: str
+    trust_rely: str
+    trust_last_word: str
+    trust_more_than_people: str
+    
+    critical_reliant: str
+    critical_security: str
+    critical_exposure: str
+    critical_fact_check: str
+    critical_dependent: str
+    
+    literacy_black_box: str
+    
+    tech_understand: str
+    tech_basic: str
+    
+    errors_description: str
+    errors_verification_strategy: str
+    errors_confidence: str
+    
     comments: Optional[str] = None

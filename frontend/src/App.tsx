@@ -20,10 +20,10 @@ function App() {
     <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 flex items-center justify-center p-8">
       <div className="max-w-4xl w-full bg-white rounded-2xl shadow-2xl p-8">
         <h1 className="text-4xl font-bold text-gray-900 mb-2 text-center">
-          Gaze-Based LLM Hallucination Detection
+          Gaze-Based AI Content Verification
         </h1>
         <p className="text-gray-600 text-center mb-8">Choose which application to run:</p>
-        
+
         <div className="grid md:grid-cols-2 gap-6">
           {/* Experiment App */}
           <button
@@ -38,7 +38,7 @@ function App() {
             </div>
             <h2 className="text-2xl font-bold mb-2">Experiment UI</h2>
             <p className="text-blue-100 text-sm leading-relaxed">
-              Trial-based hallucination study with 24 pre-generated answers, 
+              Trial-based made-up information study with 24 pre-generated answers,
               typing animation, questionnaire (Q1-Q3), and Latin-square ordering.
             </p>
             <div className="mt-4 text-xs text-blue-200">
@@ -59,7 +59,7 @@ function App() {
             </div>
             <h2 className="text-2xl font-bold mb-2">Verification UI</h2>
             <p className="text-purple-100 text-sm leading-relaxed">
-              Live LLM text generation with automatic fact-checking, 
+              Live LLM text generation with automatic fact-checking,
               dwell-based verification, and evidence panel for source citations.
             </p>
             <div className="mt-4 text-xs text-purple-200">
@@ -70,9 +70,9 @@ function App() {
 
         <div className="mt-8 pt-6 border-t border-gray-200">
           <p className="text-sm text-gray-600 text-center">
-            Both apps share the same backend and database. 
-            <button 
-              onClick={() => window.location.reload()} 
+            Both apps share the same backend and database.
+            <button
+              onClick={() => window.location.reload()}
               className="ml-2 text-blue-600 hover:text-blue-800 underline"
             >
               Refresh to switch apps

@@ -635,12 +635,3 @@ The project previously used local PostgreSQL but migrated to **Supabase** for:
 This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
 
 Developed as part of research at TUM (Technical University of Munich).
-
-## Acknowledgments
-
-- **TUM (Technical University of Munich)** for project support and research facilities
-- **Tobii Pro** for eye tracking SDK and hardware
-- **Google** for Gemini AI API and Search Grounding capabilities
-- **Open Source Community** - React, FastAPI, TypeScript, and all dependencies
-
-

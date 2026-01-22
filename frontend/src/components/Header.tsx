@@ -31,7 +31,7 @@ export const Header: React.FC<HeaderProps> = ({
                     <div className="flex items-center gap-3">
                         <img src="/tum_logo.png" alt="TUM Logo" className="h-10 w-auto mr-2" />
                         <h1 className="text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-slate-900 to-slate-700 tracking-tight">
-                            Gaze-Based LLM Hallucination Detection
+                            Gaze-Based AI Content Verification
                         </h1>
                     </div>
 

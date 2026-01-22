@@ -25,40 +25,6 @@ function rotateArray<T>(array: T[], offset: number): T[] {
 }
 
 /**
- * Interleave conditions to avoid consecutive trials from the same question.
- * This improves experimental design by preventing fatigue effects from
- * seeing the same question twice in a row.
- */
-function interleaveConditions(trials: TrialItem[]): TrialItem[] {
-    // Group by question ID and condition
-    const hallucinated: TrialItem[] = [];
-    const nonHallucinated: TrialItem[] = [];
-    
-    for (const trial of trials) {
-        if (trial.condition === 'hallucinated') {
-            hallucinated.push(trial);
-        } else {
-            nonHallucinated.push(trial);
-        }
-    }
-    
-    // Interleave: alternate between conditions where possible
-    const interleaved: TrialItem[] = [];
-    const maxLength = Math.max(hallucinated.length, nonHallucinated.length);
-    
-    for (let i = 0; i < maxLength; i++) {
-        if (i < nonHallucinated.length) {
-            interleaved.push(nonHallucinated[i]);
-        }
-        if (i < hallucinated.length) {
-            interleaved.push(hallucinated[i]);
-        }
-    }
-    
-    return interleaved;
-}
-
-/**
  * Latin Square implementation for trial ordering.
  * 
  * DESIGN PRINCIPLES:
@@ -79,20 +45,22 @@ export const getTrialsForParticipant = (participantId: string, selectedQuestionI
     let trials = selectedQuestionIds && selectedQuestionIds.length > 0
         ? allTrials.filter(t => selectedQuestionIds.includes(t.questionId))
         : [...allTrials];
-    
-    // Step 2: Create base order with interleaving to avoid consecutive same-question trials
-    const baseOrder = interleaveConditions(trials);
-    
+
+    // Step 2: Create base order.
+    // NOTE: We SKIP interleaving here to preserve the strict "Block" order defined in trials.experiment.ts (NH->NH->H...).
+    // The previous `interleaveConditions` function would shuffle them into NH-H-NH-H, breaking the block design.
+    const baseOrder = [...trials];
+
     // Step 3: Determine rotation offset using Latin Square principle
     // Each participant gets a different rotation (0 to N-1)
     const numTrials = baseOrder.length;
     const rotationOffset = hashParticipantId(participantId, numTrials);
-    
+
     // Step 4: Apply systematic rotation
     // This ensures counterbalancing: across N participants (with offsets 0 to N-1),
     // each trial appears in each position exactly once
     const orderedTrials = rotateArray(baseOrder, rotationOffset);
-    
+
     return orderedTrials;
 };
 
@@ -111,19 +79,19 @@ export const analyzeOrderingBalance = (participantIds: string[], selectedQuestio
 } => {
     const positionCounts = new Map<string, Map<number, number>>();
     const rotations = new Set<number>();
-    
+
     // Get trials for analysis
     const sampleTrials = selectedQuestionIds && selectedQuestionIds.length > 0
         ? allTrials.filter(t => selectedQuestionIds.includes(t.questionId))
         : allTrials;
     const numTrials = sampleTrials.length;
-    
+
     // Track how often each trial appears in each position
     for (const pid of participantIds) {
         const trials = getTrialsForParticipant(pid, selectedQuestionIds);
         const rotation = hashParticipantId(pid, numTrials);
         rotations.add(rotation);
-        
+
         trials.forEach((trial, position) => {
             if (!positionCounts.has(trial.id)) {
                 positionCounts.set(trial.id, new Map());
@@ -132,7 +100,7 @@ export const analyzeOrderingBalance = (participantIds: string[], selectedQuestio
             trialPositions.set(position, (trialPositions.get(position) || 0) + 1);
         });
     }
-    
+
     return {
         totalParticipants: participantIds.length,
         uniqueRotations: rotations.size,
