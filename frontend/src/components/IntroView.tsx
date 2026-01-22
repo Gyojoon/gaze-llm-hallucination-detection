@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState } from 'react';
 
 interface Props {
     onComplete: () => void;
@@ -6,246 +6,210 @@ interface Props {
 }
 
 export const IntroView: React.FC<Props> = ({ onComplete }) => {
-    const [step, setStep] = useState<'welcome' | 'privacy'>('welcome');
-    const scrollContainerRef = useRef<HTMLDivElement>(null);
-    const [hasScrolledToBottom, setHasScrolledToBottom] = useState(false);
+    const [step, setStep] = useState<'welcome' | 'consent'>('welcome');
 
-    // Form state
-    const [checks, setChecks] = useState({
+    // Consolidated form state
+    const [consent, setConsent] = useState({
+        readStudyInfo: false,
         minAge: false,
         readInfo: false,
         voluntary: false,
         eyeTracking: false,
-        demographics: false, // User acknowledges we collect it (later)
+        demographics: false,
         response: false,
         anonymized: false,
         agree: false,
-        futureShare: false, // Optional
+        futureShare: false,
     });
 
     const [signature, setSignature] = useState('');
-    const [consentDate] = useState(new Date().toLocaleDateString('de-DE')); // e.g. 27.12.2025
+    const consentDate = new Date().toLocaleDateString('de-DE');
 
-    const handleScroll = () => {
-        if (scrollContainerRef.current) {
-            const { scrollTop, scrollHeight, clientHeight } = scrollContainerRef.current;
-            // Allow some tolerance (20px)
-            if (scrollHeight - scrollTop - clientHeight < 20) {
-                setHasScrolledToBottom(true);
-            }
-        }
+    const toggleAll = () => {
+        setConsent(prev => ({
+            ...prev,
+            readStudyInfo: true,
+            minAge: true,
+            readInfo: true,
+            voluntary: true,
+            eyeTracking: true,
+            demographics: true,
+            response: true,
+            anonymized: true,
+            agree: true,
+        }));
     };
 
     const isFormValid =
-        checks.minAge &&
-        checks.readInfo &&
-        checks.voluntary &&
-        checks.eyeTracking &&
-        checks.demographics &&
-        checks.response &&
-        checks.anonymized &&
-        checks.agree &&
+        consent.readStudyInfo &&
+        consent.minAge &&
+        consent.readInfo &&
+        consent.voluntary &&
+        consent.eyeTracking &&
+        consent.demographics &&
+        consent.response &&
+        consent.anonymized &&
+        consent.agree &&
         signature.trim().length > 0;
 
-    const handleSubmit = () => {
-        if (isFormValid) {
-            onComplete();
-        }
-    };
-
-    // Welcome Screen
     if (step === 'welcome') {
         return (
-            <div className="page-container">
-                <div className="glass-card">
-
-                    <h1 className="text-5xl font-extrabold text-white mb-6 tracking-tight drop-shadow-md">
+            <div className="min-h-screen bg-gray-50 flex flex-col items-center justify-center p-4">
+                <div className="max-w-2xl w-full bg-white rounded-xl shadow-sm border border-gray-200 p-10 text-center">
+                    <h1 className="text-3xl font-bold text-gray-900 mb-6 tracking-tight">
                         Welcome to the Experiment
                     </h1>
-                    <p className="text-xl text-blue-100 mb-10 max-w-2xl mx-auto leading-relaxed font-light">
-                        We are conducting a research experiment to observe how people read and interact with AI-generated content. We will be tracking your eye movements.
+                    <p className="text-lg text-gray-600 mb-8 leading-relaxed">
+                        We are conducting a study to observe how people read and interact with AI-generated content.
+                        Your participation will help us understand human-AI interaction patterns.
                     </p>
                     <button
-                        onClick={() => setStep('privacy')}
-                        className="btn-primary"
+                        onClick={() => setStep('consent')}
+                        className="bg-gray-900 hover:bg-gray-800 text-white px-8 py-3 rounded-lg font-semibold transition-colors shadow-sm"
                     >
-                        Start Experiment
+                        Start Information & Consent
                     </button>
                 </div>
             </div>
         );
     }
 
-    // Privacy Consent Screen
     return (
-        <div className="page-container-scroll">
-            <div className="max-w-3xl mx-auto px-6 pb-12">
-                <div className="white-card">
-                    <div className="flex items-center justify-between mb-6">
-                        <h2 className="text-3xl font-bold text-gray-900">Consent Statement</h2>
-                    </div>
+        <div className="min-h-screen bg-gray-50 py-12 px-4">
+            <div className="max-w-3xl mx-auto bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+                <div className="border-b border-gray-100 p-8">
+                    <h2 className="text-2xl font-bold text-gray-900">Informed Consent</h2>
+                    <p className="text-gray-500 mt-2">Please review the study details below.</p>
+                </div>
 
-                    {/* Scrollable Legal Text Container */}
-                    <div className="scroll-container" style={{ height: '400px' }}>
-                        <div className="p-4 bg-gray-100 border-b border-gray-200">
-                            <p className="text-sm font-semibold text-gray-700">Please read the following information carefully. Scroll to the bottom to proceed.</p>
+                <div className="p-8 space-y-8">
+                    {/* Study Purpose */}
+                    <section>
+                        <h3 className="font-bold text-gray-900 mb-4">
+                            Study Purpose
+                        </h3>
+                        <p className="text-gray-700 leading-relaxed text-sm">
+                            This research investigates how individuals process and evaluate AI-generated content through analysis of eye movement patterns and cognitive assessments.
+                        </p>
+                    </section>
+
+                    {/* Data Collection */}
+                    <section>
+                        <h3 className="font-bold text-gray-900 mb-4">
+                            Data Collection
+                        </h3>
+                        <p className="text-sm text-gray-700 leading-relaxed">
+                            Demographic information, eye-tracking data, response accuracy & confidence, and session metadata.
+                        </p>
+                    </section>
+
+                    {/* Privacy */}
+                    <section>
+                        <h3 className="font-bold text-gray-900 mb-4">
+                            Privacy & Rights
+                        </h3>
+                        <div className="text-sm text-gray-600 space-y-3 leading-relaxed">
+                            <p>
+                                Your data will be <strong>anonymized</strong> and used solely for academic research.
+                                It will not be linked to your personal identity.
+                                You have the right to withdraw at any time. However, once data collection begins,
+                                anonymized data cannot be retrieved or deleted.
+                            </p>
                         </div>
+                    </section>
 
-                        <div
-                            ref={scrollContainerRef}
-                            onScroll={handleScroll}
-                            className="scroll-content"
-                        >
-                            {/* Header / Intro */}
-                            <div>
-                                <h3 className="font-bold text-lg text-gray-900 mb-2">Study Purpose</h3>
-                                <p>This research investigates how individuals read, process, and evaluate AI-generated content through analysis of eye movement patterns and cognitive assessments.</p>
-                            </div>
-
-                            {/* Data Collection Section */}
-                            <div className="space-y-4">
-                                <div className="flex items-center gap-3 text-indigo-900 font-bold text-lg">
-                                    <div className="p-2 bg-indigo-100 rounded-lg">📄</div>
-                                    <h3>Data Collection</h3>
-                                </div>
-                                <p className="text-gray-600">The following data will be collected:</p>
-                                <div className="grid md:grid-cols-2 gap-3">
-                                    <div className="bg-white p-3 rounded-lg border border-gray-200 flex items-start gap-2 shadow-sm">
-                                        <span className="text-green-500 font-bold">✓</span>
-                                        <span>Demographic information</span>
-                                    </div>
-                                    <div className="bg-white p-3 rounded-lg border border-gray-200 flex items-start gap-2 shadow-sm">
-                                        <span className="text-green-500 font-bold">✓</span>
-                                        <span>Eye-tracking data (fixation points, saccades, pupil dilation)</span>
-                                    </div>
-                                    <div className="bg-white p-3 rounded-lg border border-gray-200 flex items-start gap-2 shadow-sm">
-                                        <span className="text-green-500 font-bold">✓</span>
-                                        <span>Response data (trustworthiness, confidence, accuracy)</span>
-                                    </div>
-                                    <div className="bg-white p-3 rounded-lg border border-gray-200 flex items-start gap-2 shadow-sm">
-                                        <span className="text-green-500 font-bold">✓</span>
-                                        <span>Timestamp and session metadata</span>
-                                    </div>
-                                </div>
-                            </div>
-
-                            {/* Data Usage Section */}
-                            <div className="space-y-4">
-                                <div className="flex items-center gap-3 text-green-900 font-bold text-lg">
-                                    <div className="p-2 bg-green-100 rounded-lg">🔒</div>
-                                    <h3>Data Usage & Privacy Protection</h3>
-                                </div>
-                                <div className="bg-blue-50 border border-blue-100 p-4 rounded-xl text-blue-900">
-                                    <p>
-                                        Your data will be <strong>anonymized</strong>, stored securely, used only for academic research, and analyzed in aggregate form.
-                                        It will <strong>NOT</strong> be sold, used for other purposes, or linked to your personal identity.
-                                    </p>
-                                </div>
-                                {/* Detailed T&C text included here for scrolling requirement */}
-                                <div className="text-xs text-gray-500 space-y-2 mt-4 pl-2 border-l-2 border-gray-100">
-                                    <p>We will collect personal data such as age, gender, eye color, and race. Such data is very important as eye-tracking data accuracy could depend on the facial features and eye color. In addition, we will be collecting eye-tracking data from the lFI sensor, and by using machine learning models we may identify patterns within the eye-tracking data that correlate with demographic factors.</p>
-                                    <p>All data by which you could be directly identified is replaced by an identification code (pseudonymized). The data will be stored at the Human-Centered Technologies for Learning, Department of Social Sciences and Technologie.</p>
-                                    <p>We only transfer personal data to third parties if you have consented to the transfer or if a law permits the transfer.</p>
-                                </div>
-                            </div>
-
-                            {/* Your Rights Section */}
-                            <div className="space-y-4">
-                                <div className="flex items-center gap-3 text-orange-900 font-bold text-lg">
-                                    <div className="p-2 bg-orange-100 rounded-lg">⚖️</div>
-                                    <h3>Your Rights</h3>
-                                </div>
-                                <p>
-                                    You have the right to withdraw from the study at any time before completion.
-                                    However, please note that <strong>once the experiment has started and data collection begins, your data is processed anonymously and cannot be isolated, retrieved, or deleted</strong> as there is no way to link the data back to your personal identity.
-                                </p>
-                            </div>
-                        </div>
-
-                        {!hasScrolledToBottom && (
-                            <div className="bg-yellow-50 p-2 text-center text-xs text-yellow-800 border-t border-yellow-100 animate-pulse">
-                                ▼ Please scroll to the bottom to enable the form ▼
-                            </div>
-                        )}
-                    </div>
+                    <section className="p-6 border-2 border-red-600 border-solid rounded-lg bg-gray-50">
+                        <h3 className="font-bold text-gray-900 mb-4">
+                            Important: Eye Tracking
+                        </h3>
+                        <p className="text-gray-700 leading-relaxed text-sm">
+                            We will be tracking your eye movements during this experiment. Please check the connection status in the top right corner.
+                            If the connection to the eye tracker is lost (red status),
+                            <strong> please notify the experimenter immediately</strong>.
+                        </p>
+                    </section>
 
                     {/* Consent Checkboxes */}
-                    <div className={`mt-8 space-y-4 px-2 transition-opacity duration-500 ${hasScrolledToBottom ? 'opacity-100' : 'opacity-50 pointer-events-none'}`}>
-                        <div className="flex justify-end mb-2">
+                    <section className="pt-6 border-t border-gray-100">
+                        <div className="flex justify-between items-center mb-6">
+                            <h3 className="font-bold text-gray-900">Confirmation</h3>
                             <button
-                                onClick={() => setChecks(prev => ({ ...prev, minAge: true, readInfo: true, voluntary: true, eyeTracking: true, demographics: true, response: true, anonymized: true, agree: true }))}
-                                className="text-blue-600 font-semibold hover:text-blue-800 text-sm"
-                                disabled={!hasScrolledToBottom}
+                                onClick={toggleAll}
+                                className="text-sm text-blue-600 hover:text-blue-800 font-medium hover:underline"
                             >
                                 Select All
                             </button>
                         </div>
-                        {[
-                            { id: 'minAge', label: 'I confirm that I am at least 18 years old' },
-                            { id: 'readInfo', label: 'I have read and understood the study information provided above' },
-                            { id: 'voluntary', label: 'I understand that my participation is voluntary and I can withdraw at any time' },
-                            { id: 'eyeTracking', label: 'I consent to the collection and use of my eye-tracking data as described' },
-                            { id: 'demographics', label: 'I consent to the collection and use of my demographic information as described' },
-                            { id: 'response', label: 'I consent to the collection and use of my response data as described' },
-                            { id: 'anonymized', label: 'I understand that my data will be anonymized and used for academic research purposes' },
-                            { id: 'agree', label: 'I agree to participate in this study' },
-                        ].map((item) => (
-                            <label key={item.id} className="flex items-start gap-3 cursor-pointer group">
-                                <div className="relative flex items-center pt-1">
+
+                        <div className="space-y-3">
+                            {[
+                                { k: 'readStudyInfo', label: 'I have read and understood the study purpose.' },
+                                { k: 'minAge', label: 'I confirm that I am at least 18 years old.' },
+                                { k: 'readInfo', label: 'I have read the study information provided.' },
+                                { k: 'voluntary', label: 'I understand my participation is voluntary.' },
+                                { k: 'eyeTracking', label: 'I consent to the collection of my eye-tracking data.' },
+                                { k: 'demographics', label: 'I consent to the collection of demographic info.' },
+                                { k: 'anonymized', label: 'I understand my data will be anonymized.' },
+                                { k: 'agree', label: 'I agree to participate in this study.' },
+                            ].map(({ k, label }) => (
+                                <label key={k} className="flex items-start gap-3 cursor-pointer group">
                                     <input
                                         type="checkbox"
-                                        checked={(checks as any)[item.id]}
-                                        onChange={(e) => setChecks({ ...checks, [item.id]: e.target.checked })}
-                                        className="form-checkbox peer"
+                                        checked={(consent as any)[k]}
+                                        onChange={(e) => setConsent({ ...consent, [k]: e.target.checked })}
+                                        className="mt-1 w-4 h-4 text-blue-600 rounded border-gray-300 focus:ring-blue-500 transition-colors"
                                     />
-                                </div>
-                                <span className="text-gray-700 text-sm font-medium group-hover:text-gray-900 select-none leading-tight">{item.label}</span>
-                            </label>
-                        ))}
+                                    <span className="text-sm text-gray-700 group-hover:text-gray-900 ml-1">{label}</span>
+                                </label>
+                            ))}
+                        </div>
 
-                        <div className="border-t pt-6 mt-6">
-                            <h3 className="font-bold text-lg mb-4">Optional Additional Consent</h3>
+                        <div className="mt-6 pt-4 border-t border-gray-100 opacity-75">
                             <label className="flex items-start gap-3 cursor-pointer group">
                                 <input
                                     type="checkbox"
-                                    checked={checks.futureShare}
-                                    onChange={(e) => setChecks({ ...checks, futureShare: e.target.checked })}
-                                    className="mt-1 h-5 w-5 border-gray-300 rounded text-blue-600 focus:ring-blue-500"
+                                    checked={consent.futureShare}
+                                    onChange={(e) => setConsent({ ...consent, futureShare: e.target.checked })}
+                                    className="mt-1 w-4 h-4 text-gray-400 rounded border-gray-300 focus:ring-gray-500"
                                 />
-                                <span className="text-gray-700 text-sm group-hover:text-gray-900 select-none">
-                                    I consent to having my anonymized data shared with other researchers for future academic studies
+                                <span className="text-sm text-gray-500 group-hover:text-gray-700 ml-1">
+                                    (Optional) I consent to sharing anonymized data for future academic studies.
                                 </span>
                             </label>
                         </div>
+                    </section>
 
-                        <div className="grid md:grid-cols-2 gap-6 pt-6">
-                            <div>
-                                <label className="block text-sm font-bold text-gray-700 mb-2">Participant Signature</label>
-                                <input
-                                    type="text"
-                                    placeholder="Type your full name"
-                                    className="form-input"
-                                    value={signature}
-                                    onChange={e => setSignature(e.target.value)}
-                                />
-                            </div>
-                            <div>
-                                <label className="block text-sm font-bold text-gray-700 mb-2">Date</label>
-                                <div className="w-full p-3 border border-gray-300 rounded-lg bg-gray-50 text-gray-700 flex justify-between items-center">
-                                    <span>{consentDate}</span>
-                                    <span>📅</span>
-                                </div>
+                    {/* Signature */}
+                    <section className="grid sm:grid-cols-2 gap-6 p-6 bg-gray-50 rounded-lg">
+                        <div>
+                            <label className="block text-xs font-bold text-gray-500 uppercase tracking-wide mb-2">Participant Name</label>
+                            <input
+                                type="text"
+                                className="w-full px-4 py-2 rounded border border-gray-300 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none transition-all"
+                                placeholder="Full Name"
+                                value={signature}
+                                onChange={e => setSignature(e.target.value)}
+                            />
+                        </div>
+                        <div>
+                            <label className="block text-xs font-bold text-gray-500 uppercase tracking-wide mb-2">Date</label>
+                            <div className="w-full px-4 py-2 rounded border border-gray-300 bg-gray-100 text-gray-600 cursor-not-allowed">
+                                {consentDate}
                             </div>
                         </div>
-                    </div>
+                    </section>
 
-                    <div className="mt-10 mb-2">
+                    <div>
                         <button
-                            onClick={handleSubmit}
-                            disabled={!isFormValid || !hasScrolledToBottom}
-                            className="btn-secondary w-full"
+                            onClick={() => isFormValid && onComplete()}
+                            disabled={!isFormValid}
+                            className={`px-8 py-3 rounded-lg font-semibold transition-colors shadow-sm
+                                ${isFormValid
+                                    ? 'bg-gray-900 hover:bg-gray-800 text-white'
+                                    : 'bg-gray-200 text-gray-400 cursor-not-allowed'
+                                }`}
                         >
-                            Continue to Tutorial
+                            Begin Experiment
                         </button>
                     </div>
                 </div>
