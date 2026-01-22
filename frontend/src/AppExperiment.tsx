@@ -72,13 +72,7 @@ function App() {
       } catch (e) {
         console.error('Failed to save topic selection:', e);
         alert('Failed to save topic selection. Please ensure the backend server is running and try again.');
-        return; // Don't proceed to experiment if save fails? 
-        // Actually, maybe we should let them proceed if it's just topic selection saving failure?
-        // But for this experiment, data integrity is key. Let's block or at least warn.
-        // The user complained about the error, so preventing the error is the goal. 
-        // If it still fails, the alert is shown.
-        // If I return here, they stay on the screen and can try again.
-        return;
+        return; 
       }
     } else {
       console.error('No session ID available when saving topics');
@@ -138,7 +132,7 @@ function App() {
       )}
 
       {step === 'completed' && (
-        <CompletionView />
+        <CompletionView participantId={participantId} />
       )}
     </div>
   );
