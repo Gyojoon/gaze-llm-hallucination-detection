@@ -105,7 +105,7 @@ function App() {
       } catch (e) {
         console.error('Failed to save topic selection:', e);
         alert('Failed to save topic selection. Please ensure the backend server is running and try again.');
-        return; 
+        return;
       }
     } else {
       console.error('No session ID available when saving topics');
@@ -144,9 +144,14 @@ function App() {
     }
   };
 
+  const [showGazeDot, setShowGazeDot] = useState(false);
+
   return (
     <div className="min-h-screen bg-gray-50 text-gray-900">
-      <ConnectionStatus />
+      <ConnectionStatus
+        showGazeDot={showGazeDot}
+        onToggleGaze={step === 'experiment' ? () => setShowGazeDot(!showGazeDot) : undefined}
+      />
       {step === 'intro' && (
         <IntroView onComplete={handleIntroComplete} onSkip={handleSkipToNext} />
       )}
@@ -161,6 +166,7 @@ function App() {
           sessionId={sessionId}
           trials={trials}
           onComplete={handleExperimentComplete}
+          showGazeDot={showGazeDot}
         />
       )}
 

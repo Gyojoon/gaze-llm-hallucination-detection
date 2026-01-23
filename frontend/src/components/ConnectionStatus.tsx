@@ -6,7 +6,12 @@ interface ConnectionStatus {
   backendUrl: string;
 }
 
-export function ConnectionStatus() {
+interface Props {
+  showGazeDot?: boolean;
+  onToggleGaze?: () => void;
+}
+
+export function ConnectionStatus({ showGazeDot, onToggleGaze }: Props) {
   const [status, setStatus] = useState<ConnectionStatus>({
     backend: 'checking',
     eyeTracker: 'checking',
@@ -83,7 +88,27 @@ export function ConnectionStatus() {
   const anyDisconnected = status.backend === 'disconnected' || status.eyeTracker === 'disconnected';
 
   return (
-    <div className="fixed top-4 right-4 z-50">
+    <div className="fixed top-4 right-4 z-50 flex gap-2">
+      {onToggleGaze && (
+        <button
+          onClick={onToggleGaze}
+          className={`
+            flex items-center justify-center w-10 h-10 rounded-lg shadow-lg
+            transition-all duration-200 text-white
+            ${showGazeDot ? 'bg-blue-600 hover:bg-blue-700' : 'bg-gray-400 hover:bg-gray-500'}
+          `}
+          title={showGazeDot ? "Hide Gaze" : "Show Gaze"}
+        >
+          <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            {showGazeDot ? (
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+            ) : (
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.542-7a10.05 10.05 0 011.575-3.088M7.2 7.2l9.6 9.6M2.5 2.5l19 19M9.88 9.88a3 3 0 104.24 4.24" />
+            )}
+          </svg>
+        </button>
+      )}
+
       <button
         onClick={() => setIsExpanded(!isExpanded)}
         className={`

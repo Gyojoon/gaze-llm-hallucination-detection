@@ -8,6 +8,7 @@ interface GazePoint {
   timestamp: number;
   left_validity: boolean;
   right_validity: boolean;
+  target_id?: string;
 }
 
 // Store gaze points in memory for the whole trial (reading + in-trial questionnaire).
@@ -35,14 +36,18 @@ export function getAndClearGazeBuffer() {
  * Called from the gaze websocket/mock gaze hook
  * Routes to appropriate buffer based on tracking state
  */
-export function recordGazePoint(x: number, y: number, timestamp: number) {
-  const point = {
+export function recordGazePoint(x: number, y: number, timestamp: number, targetId?: string) {
+  const point: GazePoint = {
     x,
     y,
     timestamp,
     left_validity: true,
     right_validity: true
   };
+
+  if (targetId) {
+    point.target_id = targetId;
+  }
 
   // Single combined buffer for the whole trial.
   if (gazeBuffer.length < 20000) {

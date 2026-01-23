@@ -607,6 +607,7 @@ class TrialGazePoint(Base):
     y = Column(Float, nullable=False)
     left_validity = Column(Boolean)
     right_validity = Column(Boolean)
+    target_id = Column(String(100))
 
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
 

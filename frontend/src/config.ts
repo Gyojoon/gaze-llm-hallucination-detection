@@ -7,7 +7,7 @@ export const experimentConfig = {
   },
   gaze: {
     useMock: false, // set to false to use real WebSocket
-    websocketUrl: import.meta.env.VITE_GAZE_WS_URL || '',
+    websocketUrl: import.meta.env.VITE_GAZE_WS_URL || 'ws://localhost:8002/ws/gaze',
     smoothing: 0.2,
   },
 };

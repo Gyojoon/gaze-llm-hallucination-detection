@@ -64,6 +64,7 @@ class RawGazePointSchema(BaseModel):
     right_validity: bool
     screen_x: Optional[float] = None
     screen_y: Optional[float] = None
+    target_id: Optional[str] = None
 
 
 class FixationSchema(BaseModel):

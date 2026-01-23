@@ -507,6 +507,7 @@ def submit_questionnaire(
                         y=float(p.get("y")),
                         left_validity=p.get("left_validity"),
                         right_validity=p.get("right_validity"),
+                        target_id=p.get("target_id"),
                     )
                     for p in gaze_points
                     if p.get("timestamp") is not None and p.get("x") is not None and p.get("y") is not None
