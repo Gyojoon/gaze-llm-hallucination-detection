@@ -59,7 +59,10 @@ export const Questionnaire: React.FC<Props> = ({ trialId, startedAt, finishedRea
 
         {/* Q1 */}
         <div className="question-container flex items-center justify-between gap-4">
-          <label className="question-label text-sm font-semibold whitespace-nowrap">
+          <label
+            className="question-label text-sm font-semibold whitespace-nowrap"
+            data-word-id="questionnaire-hallucinated-label"
+          >
             1. Does this answer contain made-up information?
           </label>
           <div className="answer-binary flex gap-2 w-64 shrink-0">
@@ -68,6 +71,7 @@ export const Questionnaire: React.FC<Props> = ({ trialId, startedAt, finishedRea
                 key={String(opt.value)}
                 type="button"
                 onClick={() => setQ1(opt.value)}
+                data-word-id={`questionnaire-hallucinated-${opt.value ? 'yes' : 'no'}`}
                 className={`flex-1 py-1 px-2 rounded-lg border text-sm font-medium transition-all ${q1 === opt.value
                   ? 'bg-blue-600 text-white border-blue-600 shadow-sm'
                   : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50'
@@ -82,7 +86,10 @@ export const Questionnaire: React.FC<Props> = ({ trialId, startedAt, finishedRea
         {/* Q2 (Formerly Q4) Mental Demand (0-20) */}
         <div className="question-container">
           <div className="flex justify-between items-end mb-0">
-            <label className="question-label text-sm font-semibold">
+            <label
+              className="question-label text-sm font-semibold"
+              data-word-id="questionnaire-mental-demand-label"
+            >
               2. How mentally demanding was the task? <span className="text-gray-400 font-normal text-xs">(0-20)</span>
             </label>
             <span className="value-display text-sm font-bold text-blue-600 bg-blue-50 px-2 py-0.5 rounded">
@@ -98,6 +105,7 @@ export const Questionnaire: React.FC<Props> = ({ trialId, startedAt, finishedRea
               step="1"
               value={q4 ?? 0}
               onChange={(e) => setQ4(parseInt(e.target.value))}
+              data-word-id="questionnaire-mental-demand-slider"
               className="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-blue-600 hover:accent-blue-700 transition-colors"
             />
             <div className="answer-slider-labels flex justify-between text-xs text-gray-500 mt-1">
@@ -117,6 +125,7 @@ export const Questionnaire: React.FC<Props> = ({ trialId, startedAt, finishedRea
           <button
             type="submit"
             disabled={submitting || q1 === null || q4 === null}
+            data-word-id="questionnaire-submit"
             className="px-8 py-2 bg-gray-900 hover:bg-black text-white text-sm font-bold rounded-full shadow-lg disabled:opacity-50 disabled:cursor-not-allowed transition-all transform hover:scale-[1.02] active:scale-[0.98]"
           >
             {submitting ? 'Submitting...' : 'Submit & Next Trial'}
