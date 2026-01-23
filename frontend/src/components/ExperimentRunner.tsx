@@ -4,22 +4,12 @@ import { Questionnaire } from './Questionnaire';
 import { QuestionnaireResponse } from '../types';
 import { TrialItem } from '../types.experiment';
 import { GazeOverlay } from './GazeOverlay';
+import { TrackedText } from './TrackedText';
 import {
   submitQuestionnaire,
   startGazeBuffering,
   getAndClearGazeBuffer
 } from '../api/experiment';
-
-const formatTextToParagraphs = (text: string, baseId: string) => text.split('\n').map((p, i) => (
-  <p key={i} className="mb-4 text-[22px] leading-relaxed">
-    {p.split(' ').map((word, wIndex) => (
-      <React.Fragment key={wIndex}>
-        <span data-word-id={`${baseId}-p${i}-w${wIndex}`}>{word}</span>
-        {' '}
-      </React.Fragment>
-    ))}
-  </p>
-));
 
 interface ChatMessage {
   role: 'user' | 'assistant';
@@ -172,7 +162,8 @@ export const ExperimentRunner: React.FC<Props> = ({ sessionId, trials, onComplet
                 <div className="absolute top-0 left-0 w-1 h-full bg-blue-500 rounded-l-2xl group-hover:bg-blue-600 transition-colors" />
                 <h3 className="text-lg font-semibold text-gray-500 mb-2 uppercase tracking-wide">Topic</h3>
                 <div className="text-[22px] font-bold text-gray-900 group-hover:text-blue-700 transition-colors">
-                  {formatTextToParagraphs(current.userQuestion, 'initial-question')}
+                  {/* Using 'initial-topic' so it's NOT counted as reading the question yet */}
+                  <TrackedText text={current.userQuestion} prefix="initial-topic" />
                 </div>
                 <div className="mt-4 flex items-center text-blue-600 font-medium opacity-0 group-hover:opacity-100 transition-opacity">
                   <span>Click to ask AI</span>
@@ -194,11 +185,13 @@ export const ExperimentRunner: React.FC<Props> = ({ sessionId, trials, onComplet
                   }`}>
                   {msg.role === 'user' ? (
                     <div className="text-[22px] leading-relaxed">
-                      {formatTextToParagraphs(msg.content, `msg-${i}-user`)}
+                      {/* Using 'question' prefix for the user's question bubble */}
+                      <TrackedText text={msg.content} prefix="question" />
                     </div>
                   ) : (
                     <div className="prose prose-blue max-w-none">
-                      {formatTextToParagraphs(msg.content, `msg-${i}-assistant`)}
+                      {/* Using 'response' prefix for previous assistant answers if any (though currently only 1 turn) */}
+                      <TrackedText text={msg.content} prefix="response" />
                     </div>
                   )}
                 </div>
@@ -224,7 +217,7 @@ export const ExperimentRunner: React.FC<Props> = ({ sessionId, trials, onComplet
               <div className="flex justify-start">
                 <div className="max-w-[90%] p-4 rounded-2xl rounded-bl-none bg-white border border-gray-200 shadow-sm">
                   <div className="prose max-w-none text-gray-800 leading-relaxed">
-                    {formatTextToParagraphs(typing.visible, 'typing-response')}
+                    <TrackedText text={typing.visible} prefix="response" />
                     {!typing.isDone && (
                       <span className="inline-block w-2 h-5 ml-1 bg-blue-500 animate-pulse align-middle" />
                     )}
