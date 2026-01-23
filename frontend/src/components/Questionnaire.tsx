@@ -54,21 +54,24 @@ export const Questionnaire: React.FC<Props> = ({ trialId, startedAt, finishedRea
   ];
 
   return (
-    <div className="bg-gray-50 rounded-xl p-4 border border-gray-200 shadow-inner max-w-4xl mx-auto">
-      <form onSubmit={handleSubmit} className="space-y-4">
+    <div className="bg-gray-50 rounded-xl p-3 border border-gray-200 shadow-inner max-w-4xl mx-auto">
+      <form onSubmit={handleSubmit} className="space-y-2">
 
         {/* Q1 */}
-        <div className="question-container">
-          <label className="question-label">
+        <div className="question-container flex items-center justify-between gap-4">
+          <label className="question-label text-sm font-semibold whitespace-nowrap">
             1. Does this answer contain made-up information?
           </label>
-          <div className="answer-binary">
+          <div className="answer-binary flex gap-2 w-64 shrink-0">
             {q1Options.map((opt) => (
               <button
                 key={String(opt.value)}
                 type="button"
                 onClick={() => setQ1(opt.value)}
-                className={`answer-binary-btn ${q1 === opt.value ? 'answer-binary-btn-selected' : ''}`}
+                className={`flex-1 py-1 px-2 rounded-lg border text-sm font-medium transition-all ${q1 === opt.value
+                  ? 'bg-blue-600 text-white border-blue-600 shadow-sm'
+                  : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50'
+                  }`}
               >
                 {opt.label}
               </button>
@@ -78,11 +81,11 @@ export const Questionnaire: React.FC<Props> = ({ trialId, startedAt, finishedRea
 
         {/* Q2 (Formerly Q4) Mental Demand (0-20) */}
         <div className="question-container">
-          <div className="flex justify-between items-end mb-1">
-            <label className="question-label">
-              2. How mentally demanding was the task? <span className="question-help-text">(0-20)</span>
+          <div className="flex justify-between items-end mb-0">
+            <label className="question-label text-sm font-semibold">
+              2. How mentally demanding was the task? <span className="text-gray-400 font-normal text-xs">(0-20)</span>
             </label>
-            <span className="value-display">
+            <span className="value-display text-sm font-bold text-blue-600 bg-blue-50 px-2 py-0.5 rounded">
               {q4 !== null ? q4 : '-'}
             </span>
           </div>
@@ -97,7 +100,7 @@ export const Questionnaire: React.FC<Props> = ({ trialId, startedAt, finishedRea
               onChange={(e) => setQ4(parseInt(e.target.value))}
               className="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-blue-600 hover:accent-blue-700 transition-colors"
             />
-            <div className="answer-slider-labels">
+            <div className="answer-slider-labels flex justify-between text-xs text-gray-500 mt-1">
               <span>Very Low</span>
               <span>Very High</span>
             </div>
@@ -110,7 +113,7 @@ export const Questionnaire: React.FC<Props> = ({ trialId, startedAt, finishedRea
           </div>
         </div>
 
-        <div className="pt-4 flex justify-end">
+        <div className="pt-2 flex justify-end">
           <button
             type="submit"
             disabled={submitting || q1 === null || q4 === null}

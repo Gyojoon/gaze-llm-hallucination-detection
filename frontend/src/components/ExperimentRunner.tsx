@@ -11,7 +11,7 @@ import {
 } from '../api/experiment';
 
 const formatTextToParagraphs = (text: string) => text.split('\n').map((p, i) => (
-  <p key={i} className="mb-3 leading-relaxed">{p}</p>
+  <p key={i} className="mb-4 text-[22px] leading-relaxed">{p}</p>
 ));
 
 interface ChatMessage {
@@ -112,12 +112,12 @@ export const ExperimentRunner: React.FC<Props> = ({ sessionId, trials, onComplet
   }
 
   return (
-    <div className="h-screen flex flex-col max-w-4xl mx-auto px-4 py-4 overflow-hidden">
+    <div className="h-screen flex flex-col max-w-4xl mx-auto px-4 py-2 overflow-hidden">
       {/* Gaze overlay - always active to collect gaze data when tracking */}
       <GazeOverlay enabled={isGazeTrackingActive} />
 
       {/* Header */}
-      <div className="bg-white border-b border-gray-200 px-6 py-4 flex justify-between items-center shadow-sm sticky top-0 z-10">
+      <div className="bg-white border-b border-gray-200 px-6 py-2 flex justify-between items-center shadow-sm sticky top-0 z-10">
         <div className="flex items-center space-x-4">
           <div className="flex items-baseline space-x-2">
             <h1 className="text-xl font-bold text-gray-800">
@@ -163,7 +163,7 @@ export const ExperimentRunner: React.FC<Props> = ({ sessionId, trials, onComplet
               >
                 <div className="absolute top-0 left-0 w-1 h-full bg-blue-500 rounded-l-2xl group-hover:bg-blue-600 transition-colors" />
                 <h3 className="text-lg font-semibold text-gray-500 mb-2 uppercase tracking-wide">Topic</h3>
-                <p className="text-2xl font-bold text-gray-900 group-hover:text-blue-700 transition-colors">
+                <p className="text-[22px] font-bold text-gray-900 group-hover:text-blue-700 transition-colors">
                   {current.userQuestion}
                 </p>
                 <div className="mt-4 flex items-center text-blue-600 font-medium opacity-0 group-hover:opacity-100 transition-opacity">
@@ -177,15 +177,15 @@ export const ExperimentRunner: React.FC<Props> = ({ sessionId, trials, onComplet
           )}
 
           {/* Chat History */}
-          <div className="space-y-6 pb-4">
+          <div className="space-y-5 pt-6 pb-2">
             {chatHistory.map((msg, i) => (
               <div key={i} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
-                <div className={`max-w-[80%] p-4 rounded-2xl shadow-sm ${msg.role === 'user'
+                <div className={`max-w-[90%] p-4 rounded-2xl shadow-sm ${msg.role === 'user'
                   ? 'bg-blue-600 text-white rounded-br-none'
                   : 'bg-white border border-gray-200 text-gray-800 rounded-bl-none'
                   }`}>
                   {msg.role === 'user' ? (
-                    <p className="text-lg">{msg.content}</p>
+                    <p className="text-[22px] leading-relaxed">{msg.content}</p>
                   ) : (
                     <div className="prose prose-blue max-w-none">
                       {formatTextToParagraphs(msg.content)}
@@ -212,8 +212,8 @@ export const ExperimentRunner: React.FC<Props> = ({ sessionId, trials, onComplet
             {/* AI Typing Indicator & Response */}
             {waitingForResponse && (
               <div className="flex justify-start">
-                <div className="max-w-[80%] p-6 rounded-2xl rounded-bl-none bg-white border border-gray-200 shadow-sm">
-                  <div className="prose prose-lg max-w-none text-gray-800 leading-relaxed">
+                <div className="max-w-[90%] p-4 rounded-2xl rounded-bl-none bg-white border border-gray-200 shadow-sm">
+                  <div className="prose max-w-none text-gray-800 leading-relaxed">
                     {formatTextToParagraphs(typing.visible)}
                     {!typing.isDone && (
                       <span className="inline-block w-2 h-5 ml-1 bg-blue-500 animate-pulse align-middle" />
