@@ -22,6 +22,8 @@ export function ConnectionStatus({ showGazeDot, onToggleGaze }: Props) {
   useEffect(() => {
     const checkConnection = async () => {
       const baseUrl = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8002';
+      console.log('[ConnectionStatus] VITE_API_BASE_URL:', import.meta.env.VITE_API_BASE_URL);
+      console.log('[ConnectionStatus] Resolved baseUrl:', baseUrl);
 
       // Check backend health
       try {
