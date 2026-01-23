@@ -181,7 +181,7 @@ class TobiiService:
             except Exception:
                 pass
 
-    def process_external_gaze(self, gaze_data: Dict[str, Any]):
+    async def process_external_gaze(self, gaze_data: Dict[str, Any]):
         """Inject externally received gaze data (e.g. from local bridge)."""
         if "x" in gaze_data and "y" in gaze_data:
             data = gaze_data
@@ -190,15 +190,11 @@ class TobiiService:
 
         if data:
             # Stream to WebSocket clients
-            if not self._loop:
-                try:
-                    self._loop = asyncio.get_running_loop()
-                except RuntimeError:
-                    return
-
+            # Since this function is now async, we can simply await putting into the queue
+            # if we are running in the same loop context.
             try:
                 for q in list(self._queues):
-                    self._loop.call_soon_threadsafe(q.put_nowait, data)
+                    q.put_nowait(data)
             except Exception:
                 pass
 
