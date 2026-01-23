@@ -50,23 +50,34 @@ function App() {
   }, [participantId]);
 
   const handleIntroComplete = async (payload: ConsentPayload) => {
-    const activeSessionId = sessionId;
+    let activeSessionId = sessionId;
 
     // In real experiment mode, we want consent stored server-side.
     // In DEV fallback mode, allow progressing without backend.
+    // Retry session creation if it failed on mount (e.g. backend cold start or network glitch)
     if (!activeSessionId || activeSessionId === 99999) {
       if (import.meta.env.DEV) {
         console.warn('No backend session available; skipping consent submission (DEV fallback).');
         setStep('tutorial');
         return;
       }
-      alert('Could not establish a session with the server. Please check your connection.');
-      return;
+
+      try {
+        console.log('Session missing. Retrying creation...');
+        const session = await createSession(participantId, { source: 'project_flow_retry', mode: 'experiment' });
+        setSessionId(session.id);
+        activeSessionId = session.id;
+        debug('Session recovered successfully:', session.id);
+      } catch (e) {
+        console.error('Failed to recover session:', e);
+        alert('Could not establish a session with the server. Please check your connection or try again in a minute (the server might be waking up).');
+        return;
+      }
     }
 
     try {
       const { futureShare, ...consentFlags } = payload.consent;
-      await submitConsent(activeSessionId, consentFlags, futureShare, payload.consentDate, payload.signature);
+      await submitConsent(activeSessionId!, consentFlags, futureShare, payload.consentDate, payload.signature);
       debug('Consent saved successfully');
       setStep('tutorial');
     } catch (e) {
