@@ -32,9 +32,19 @@ class TobiiService:
     def __init__(self):
         self.eye_tracker = None
         self.is_tracking = False
+        self.current_session_id: Optional[int] = None
         self._queues: set[asyncio.Queue] = set()
         self._loop: Optional[asyncio.AbstractEventLoop] = None
         self._lock = asyncio.Lock()
+
+    def set_session(self, session_id: Optional[int]):
+        """Set the currently active session id.
+
+        The backend uses this to associate live gaze data with a session.
+        In cloud deployments this is typically only used for metadata/UI,
+        since raw gaze persistence is handled elsewhere.
+        """
+        self.current_session_id = session_id
 
     def _find_eye_tracker(self) -> Optional[Any]:
         """Find and return the first available eye tracker."""
@@ -146,6 +156,7 @@ class TobiiService:
 
             if valid:
                 return {
+                    "session_id": self.current_session_id,
                     "x": x,
                     "y": y,
                     "timestamp": gaze_data.get('system_time_stamp', time.time() * 1000000),

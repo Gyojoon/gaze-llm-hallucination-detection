@@ -29,7 +29,7 @@ export function ConnectionStatus({ showGazeDot, onToggleGaze }: Props) {
       try {
         const healthRes = await fetch(`${baseUrl}/api/health`, {
           method: 'GET',
-          signal: AbortSignal.timeout(3000)
+          signal: AbortSignal.timeout(10000)
         });
         const backendOk = healthRes.ok;
 
@@ -38,7 +38,7 @@ export function ConnectionStatus({ showGazeDot, onToggleGaze }: Props) {
         try {
           const eyeRes = await fetch(`${baseUrl}/api/eye_tracker_status`, {
             method: 'GET',
-            signal: AbortSignal.timeout(3000)
+            signal: AbortSignal.timeout(10000)
           });
           if (eyeRes.ok) {
             const data = await eyeRes.json();

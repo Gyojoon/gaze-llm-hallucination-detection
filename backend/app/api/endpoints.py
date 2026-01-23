@@ -44,6 +44,8 @@ from app.database.models import (
 )
 from app.config.settings import GEMINI_MODEL_NAME, PII_API_KEY
 
+import os
+
 import logging
 
 logger = logging.getLogger(__name__)
@@ -275,18 +277,26 @@ def create_session(
     db: Session = Depends(get_db)
 ):
     """Create a new user session and return session info."""
-    # Get eye tracker info for session metadata
-    eye_info = tobii_service.get_eye_tracker_info()
-    session = db_service.create_session(
-        db,
-        participant_id=request.participant_id,
-        eye_tracker_model=eye_info.get("model"),
-        eye_tracker_serial=eye_info.get("serial_number"),
-        session_metadata=request.session_metadata
-    )
-    # Set session for Tobii service
-    tobii_service.set_session(session.id)
-    return session
+    try:
+        # Get eye tracker info for session metadata
+        eye_info = tobii_service.get_eye_tracker_info()
+        session = db_service.create_session(
+            db,
+            participant_id=request.participant_id,
+            eye_tracker_model=eye_info.get("model"),
+            eye_tracker_serial=eye_info.get("serial_number"),
+            session_metadata=request.session_metadata,
+        )
+
+        # Set session for Tobii service
+        tobii_service.set_session(session.id)
+        return session
+    except Exception as e:
+        logger.error("Failed to create session", exc_info=True)
+        # Avoid leaking internals by default; allow opt-in for debugging.
+        if os.getenv("SHOW_INTERNAL_ERRORS") == "1":
+            raise HTTPException(status_code=500, detail=f"Failed to create session: {type(e).__name__}: {str(e)}")
+        raise HTTPException(status_code=500, detail="Failed to create session")
 
 @router.post("/sessions/{session_id}/end")
 def end_session(session_id: int, request: SessionEndRequest, db: Session = Depends(get_db)):
