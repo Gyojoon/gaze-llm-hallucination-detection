@@ -161,7 +161,7 @@ export const ExperimentRunner: React.FC<Props> = ({ sessionId, trials, onComplet
               >
                 <div className="absolute top-0 left-0 w-1 h-full bg-blue-500 rounded-l-2xl group-hover:bg-blue-600 transition-colors" />
                 <h3 className="text-lg font-semibold text-gray-500 mb-2 uppercase tracking-wide">Topic</h3>
-                <div className="text-[22px] font-bold text-gray-900 group-hover:text-blue-700 transition-colors">
+                <div className="text-[20px] font-bold text-gray-900 group-hover:text-blue-700 transition-colors">
                   {/* Using 'initial-topic' so it's NOT counted as reading the question yet */}
                   <TrackedText text={current.userQuestion} prefix="initial-topic" />
                 </div>
@@ -184,7 +184,7 @@ export const ExperimentRunner: React.FC<Props> = ({ sessionId, trials, onComplet
                   : 'bg-white border border-gray-200 text-gray-800 rounded-bl-none'
                   }`}>
                   {msg.role === 'user' ? (
-                    <div className="text-[22px] leading-relaxed">
+                    <div className="text-[20px] leading-relaxed">
                       {/* Using 'question' prefix for the user's question bubble */}
                       <TrackedText text={msg.content} prefix="question" />
                     </div>
