@@ -182,7 +182,7 @@ class TobiiService:
             except Exception:
                 pass
 
-    async def process_external_gaze(self, gaze_data: Dict[str, Any]):
+    def process_external_gaze(self, gaze_data: Dict[str, Any]) -> Optional[Dict[str, Any]]:
         """Inject externally received gaze data (e.g. from local bridge).
 
         Returns the processed event dict (or None) so callers can persist it.
@@ -212,18 +212,29 @@ class TobiiService:
             pass
 
         return data
-        
+
+    async def gaze_stream(self) -> AsyncGenerator[Dict[str, Any], None]:
+        """Yields gaze data stream.
+
+        In cloud deployments (Render), there is no local Tobii device. In that case
+        this stream will yield externally ingested gaze from /ws/ingest_gaze.
+        """
+        queue: asyncio.Queue = asyncio.Queue()
+
         async with self._lock:
             self._queues.add(queue)
             # If this is the first subscriber, start tracking
             if len(self._queues) == 1:
                 self.is_tracking = True
                 self._loop = asyncio.get_running_loop()
-                # In cloud deployments there is no local Tobii device.
-                # Still allow streaming of externally ingested gaze.
+
                 if tr is not None and self.eye_tracker is not None:
                     try:
-                        self.eye_tracker.subscribe_to(tr.EYETRACKER_GAZE_DATA, self.gaze_data_callback, as_dictionary=True)
+                        self.eye_tracker.subscribe_to(
+                            tr.EYETRACKER_GAZE_DATA,
+                            self.gaze_data_callback,
+                            as_dictionary=True,
+                        )
                         self._subscribed_to_device = True
                         logger.info("Subscribed to local Tobii gaze data.")
                     except Exception as e:
@@ -236,7 +247,6 @@ class TobiiService:
 
         try:
             while True:
-                # Wait for data
                 data = await queue.get()
                 yield data
         except asyncio.CancelledError:
@@ -244,7 +254,6 @@ class TobiiService:
         finally:
             async with self._lock:
                 self._queues.discard(queue)
-                # If no more subscribers, stop tracking
                 if len(self._queues) == 0:
                     self.is_tracking = False
                     if self._subscribed_to_device and tr is not None and self.eye_tracker is not None:
