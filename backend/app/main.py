@@ -113,5 +113,19 @@ async def websocket_endpoint(websocket: WebSocket):
     except Exception as e:
         logger.error(f"WebSocket error: {e}")
 
+@app.websocket("/ws/ingest_gaze")
+async def ingest_gaze_endpoint(websocket: WebSocket):
+    """Endpoint for local bridge to push gaze data to cloud."""
+    await websocket.accept()
+    logger.info("Gaze Ingest client connected")
+    try:
+        while True:
+            data = await websocket.receive_json()
+            await tobii_service.process_external_gaze(data)
+    except WebSocketDisconnect:
+        logger.info("Gaze Ingest client disconnected")
+    except Exception as e:
+        logger.error(f"Gaze Ingest error: {e}")
+
 if __name__ == "__main__":
     uvicorn.run("app.main:app", host="0.0.0.0", port=8002, reload=True)

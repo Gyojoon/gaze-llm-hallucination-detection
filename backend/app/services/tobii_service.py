@@ -228,11 +228,51 @@ class TobiiService:
             except Exception:
                 pass
 
+    async def process_external_gaze(self, gaze_data: Dict[str, Any]):
+        """Inject externally received gaze data (e.g. from local bridge)."""
+        # Ensure data is processed/valid
+        # If it's already processed (has x/y), use it directly
+        # If it's raw tobii data, process it
+        if "x" in gaze_data and "y" in gaze_data:
+            data = gaze_data
+        else:
+            data = self._process_gaze_data(gaze_data)
+
+        if data:
+            # Buffer for database if session is active
+            if self.current_session_id:
+                self.gaze_buffer.append(data)
+                if len(self.gaze_buffer) >= self.buffer_size:
+                    if self._loop:
+                         self._loop.call_soon_threadsafe(self.flush_gaze_buffer)
+                    else:
+                        # Fallback if no loop captured yet
+                        try:
+                            loop = asyncio.get_running_loop()
+                            loop.call_soon_threadsafe(self.flush_gaze_buffer)
+                        except RuntimeError:
+                            pass
+            
+            # Stream to WebSocket clients
+            # We need a loop to put into queues
+            if not self._loop:
+                try:
+                    self._loop = asyncio.get_running_loop()
+                except RuntimeError:
+                    return
+
+            try:
+                for q in list(self._queues):
+                    self._loop.call_soon_threadsafe(q.put_nowait, data)
+            except Exception:
+                pass
+
     async def gaze_stream(self) -> AsyncGenerator[Dict[str, Any], None]:
         """Yields gaze data stream."""
-        if not self.eye_tracker:
-            logger.error("No eye tracker connected. Cannot stream gaze data.")
-            return
+        # Allow streaming even without eye tracker if we expect external data
+        # if not self.eye_tracker:
+        #     logger.error("No eye tracker connected. Cannot stream gaze data.")
+        #     return
 
         queue = asyncio.Queue()
         
