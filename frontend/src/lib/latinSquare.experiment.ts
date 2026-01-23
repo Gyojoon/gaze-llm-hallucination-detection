@@ -42,7 +42,7 @@ function rotateArray<T>(array: T[], offset: number): T[] {
  */
 export const getTrialsForParticipant = (participantId: string, selectedQuestionIds?: number[]): TrialItem[] => {
     // Step 1: Filter trials if question IDs are specified
-    let trials = selectedQuestionIds && selectedQuestionIds.length > 0
+    const trials = selectedQuestionIds && selectedQuestionIds.length > 0
         ? allTrials.filter(t => selectedQuestionIds.includes(t.questionId))
         : [...allTrials];
 

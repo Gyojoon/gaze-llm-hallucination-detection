@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { IntroView } from './components/IntroView';
+import { IntroView, type ConsentPayload } from './components/IntroView';
 import { TutorialView } from './components/TutorialView';
 import { TopicSelectionView } from './components/TopicSelectionView';
 import { CompletionView } from './components/CompletionView';
@@ -8,7 +8,7 @@ import { ConnectionStatus } from './components/ConnectionStatus';
 import type { TrialItem } from './types.experiment';
 import { getTrialsForParticipant } from './lib/latinSquare.experiment';
 import { createSession, endSession } from './api/session';
-import { submitTopicSelection } from './api/experiment';
+import { submitConsent, submitTopicSelection } from './api/experiment';
 import { debug } from './lib/logger';
 
 function App() {
@@ -17,7 +17,18 @@ function App() {
   const [selectedTopicIds, setSelectedTopicIds] = useState<number[] | null>(null);
   const [sessionId, setSessionId] = useState<number | null>(null);
   const [trials, setTrials] = useState<TrialItem[]>([]);
-  const [participantId] = useState<string>(() => `P-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`);
+
+
+  const [participantId] = useState<string>(() => {
+    // Keep participantId stable for a single participant run within the same tab.
+    // sessionStorage resets when the tab is closed, so the next participant gets a new id.
+    const key = 'gazeStudy.participantId';
+    const existing = sessionStorage.getItem(key);
+    if (existing) return existing;
+    const generated = `P-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+    sessionStorage.setItem(key, generated);
+    return generated;
+  });
 
 
   // Create session on mount
@@ -38,8 +49,30 @@ function App() {
     })();
   }, [participantId]);
 
-  const handleIntroComplete = async () => {
-    setStep('tutorial');
+  const handleIntroComplete = async (payload: ConsentPayload) => {
+    const activeSessionId = sessionId;
+
+    // In real experiment mode, we want consent stored server-side.
+    // In DEV fallback mode, allow progressing without backend.
+    if (!activeSessionId || activeSessionId === 99999) {
+      if (import.meta.env.DEV) {
+        console.warn('No backend session available; skipping consent submission (DEV fallback).');
+        setStep('tutorial');
+        return;
+      }
+      alert('Could not establish a session with the server. Please check your connection.');
+      return;
+    }
+
+    try {
+      const { futureShare, ...consentFlags } = payload.consent;
+      await submitConsent(activeSessionId, consentFlags, futureShare, payload.consentDate, payload.signature);
+      debug('Consent saved successfully');
+      setStep('tutorial');
+    } catch (e) {
+      console.error('Failed to submit consent:', e);
+      alert('Failed to save consent. Please ensure the backend server is running and try again.');
+    }
   };
 
   const handleTutorialComplete = () => {

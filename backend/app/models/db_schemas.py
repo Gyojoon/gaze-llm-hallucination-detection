@@ -97,16 +97,37 @@ class UpdateUserFeedbackRequest(BaseModel):
 class QuestionnaireSubmitRequest(BaseModel):
     session_id: int
     trial_id: str
-    q1_type: str  # 'no' | 'factual_incorrectness' | 'invention' | 'irrelevant_output' | 'logical_contradiction'
-    q2_extent: Optional[str] = None  # 'small_detail' | 'some_parts' | 'about_half' | 'most_of_it' | 'almost_everything' | null (if q1 is 'no')
-    q3_confidence: Optional[int] = None  # 1..5
-    q4_mental_demand: Optional[int] = None  # 0..20
+    q1_hallucinated: bool
+    q2_mental_demand: int  # 0..20
     started_at_ms: Optional[float] = None
     finished_reading_at_ms: Optional[float] = None
     submitted_at_ms: Optional[float] = None
-    # Questionnaire gaze data
+    # Combined trial gaze data (reading + in-trial questionnaire)
+    # Each point is expected to be {x, y, timestamp, left_validity, right_validity}
+    trial_gaze_points: Optional[List[dict]] = None
+
+    # Legacy split fields (kept temporarily for compatibility)
     questionnaire_start_time_ms: Optional[float] = None
     questionnaire_gaze_points: Optional[List[dict]] = None
+
+
+class ConsentSubmitRequest(BaseModel):
+    """Pre-questionnaire consent submission.
+
+    - Non-PII consent flags are stored in the main DB (table: consents)
+    - Signature is stored in the separate consent DB (table: consent_signatures)
+    """
+
+    session_id: int
+    consent_flags: Dict[str, bool]
+    future_share: bool = False
+    consent_date: str
+    signature: str
+
+
+class ConsentSubmitResponse(BaseModel):
+    message: str
+    id: int
 
 
 
@@ -115,6 +136,77 @@ class QuestionnaireSubmitRequest(BaseModel):
 class TopicSelectionSubmitRequest(BaseModel):
     session_id: int
     selected_topic_ids: List[int]
+
+
+class DemographicsSubmitRequest(BaseModel):
+    session_id: int
+    age: int
+    gender: str
+    gender_self_describe: Optional[str] = None
+    race: Optional[str] = None
+    race_other: Optional[str] = None
+
+    education: str
+    education_other: Optional[str] = None
+    field_of_study: str
+    field_of_study_other: Optional[str] = None
+    english_proficiency: str
+
+    llm_usage_frequency: str
+    ai_trust: str
+    ai_hallucination_experience: str
+
+    vision_conditions: List[str]
+    vision_condition_other: Optional[str] = None
+
+    privacy_consent: bool
+    share_data_consent: bool
+    summary_consent: Optional[bool] = None
+    consent_date: str
+
+
+class DemographicsSubmitResponse(BaseModel):
+    message: str
+    id: int
+
+
+class PostSurveySubmitRequest(BaseModel):
+    session_id: int
+
+    comments: Optional[str] = None
+
+    llm_usage_models: Optional[List[str]] = None
+    llm_usage_models_other: Optional[str] = None
+    llm_usage_history: Optional[str] = None
+    llm_usage_frequency: Optional[str] = None
+    llm_usage_tasks: Optional[List[str]] = None
+    llm_usage_tasks_other: Optional[str] = None
+
+    trust_dismay: Optional[str] = None
+    trust_wellbeing: Optional[str] = None
+    trust_prompting: Optional[str] = None
+    trust_rely: Optional[str] = None
+    trust_last_word: Optional[str] = None
+    trust_more_than_people: Optional[str] = None
+
+    critical_reliant: Optional[str] = None
+    critical_security: Optional[str] = None
+    critical_exposure: Optional[str] = None
+    critical_fact_check: Optional[str] = None
+    critical_dependent: Optional[str] = None
+
+    literacy_black_box: Optional[str] = None
+    tech_understand: Optional[str] = None
+    tech_basic: Optional[str] = None
+
+    errors_description: Optional[str] = None
+    errors_verification_strategy: Optional[str] = None
+    errors_confidence: Optional[str] = None
+
+
+class PostSurveySubmitResponse(BaseModel):
+    message: str
+    id: int
 
 
 

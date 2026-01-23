@@ -1,0 +1,351 @@
+"""Audit a Supabase/Postgres schema against the backend ORM.
+
+Goal
+- Identify tables/columns that exist in the DB but are not part of the current backend ORM.
+- Generate a SQL script with DROP statements you can review and apply manually.
+
+Safety
+- This script does NOT execute destructive SQL unless you pass --apply and --yes.
+- Even then, you should take a Supabase backup first.
+
+Typical use
+  cd backend
+  # uses DATABASE_URL from backend/.env if present
+  python scripts/supabase_schema_audit.py --export supabase_cleanup.sql
+
+  # after reviewing supabase_cleanup.sql
+  python scripts/supabase_schema_audit.py --apply --yes
+"""
+
+from __future__ import annotations
+
+import argparse
+import os
+from dataclasses import dataclass
+from typing import Iterable
+
+try:
+    from dotenv import load_dotenv  # type: ignore
+except Exception:  # pragma: no cover
+    # Optional: if python-dotenv isn't available, just skip .env loading.
+    def load_dotenv(*_args, **_kwargs):  # type: ignore
+        return False
+
+try:
+    from sqlalchemy import create_engine, inspect, text  # type: ignore
+except Exception as e:  # pragma: no cover
+    raise SystemExit(
+        "sqlalchemy is required to run this script. Install backend dependencies in the selected Python env."
+    ) from e
+
+
+# Import ORM metadata (expected schema)
+from app.database.models import Base as MainBase  # noqa: E402
+from app.database.consent_models import ConsentBase  # noqa: E402
+
+
+DEFAULT_ALLOW_TABLES_PUBLIC = {
+    # Alembic bookkeeping
+    "alembic_version",
+}
+
+
+# Tables required to store the current experiment data submitted by the frontend.
+# This is intentionally narrower than the full backend ORM.
+FRONTEND_REQUIRED_MAIN_TABLES = {
+    "sessions",
+    "consents",
+    "topic_selections",
+    "questionnaire_responses",
+    "trial_gaze_points",
+}
+
+FRONTEND_REQUIRED_CONSENT_TABLES = {
+    "consent_signatures",
+}
+
+
+@dataclass(frozen=True)
+class TableDiff:
+    table: str
+    expected_columns: set[str]
+    actual_columns: set[str]
+
+    @property
+    def extra_columns(self) -> set[str]:
+        return self.actual_columns - self.expected_columns
+
+    @property
+    def missing_columns(self) -> set[str]:
+        return self.expected_columns - self.actual_columns
+
+
+def _iter_metadata_tables(base) -> dict[str, set[str]]:
+    """Return mapping: table_name -> set(column_names) for a SQLAlchemy Base."""
+    tables: dict[str, set[str]] = {}
+    for table_name, table in base.metadata.tables.items():
+        tables[table_name] = {c.name for c in table.columns}
+    return tables
+
+
+def _filter_expected_tables(expected: dict[str, set[str]], keep_tables: set[str] | None) -> dict[str, set[str]]:
+    if keep_tables is None:
+        return expected
+    return {name: cols for name, cols in expected.items() if name in keep_tables}
+
+
+def _get_public_tables(engine) -> list[str]:
+    inspector = inspect(engine)
+    # Postgres: focus on public schema. SQLite ignores schema.
+    try:
+        return sorted(inspector.get_table_names(schema="public"))
+    except TypeError:
+        return sorted(inspector.get_table_names())
+
+
+def _get_table_columns(engine, table: str) -> set[str]:
+    inspector = inspect(engine)
+    try:
+        cols = inspector.get_columns(table, schema="public")
+    except TypeError:
+        cols = inspector.get_columns(table)
+    return {c["name"] for c in cols}
+
+
+def _sql_ident(name: str) -> str:
+    # Minimal quoting for Postgres identifiers.
+    return '"' + name.replace('"', '""') + '"'
+
+
+def _toposort_drop_order(engine, tables: set[str]) -> list[str]:
+    """Compute a safe DROP TABLE order based on FK dependencies.
+
+    If table A has a FK referencing table B, then A must be dropped before B.
+    Only dependencies between tables inside `tables` are considered.
+    """
+    if not tables:
+        return []
+
+    inspector = inspect(engine)
+
+    deps: dict[str, set[str]] = {t: set() for t in tables}  # child -> parents it references
+    for table in tables:
+        try:
+            fks = inspector.get_foreign_keys(table, schema="public")
+        except TypeError:
+            fks = inspector.get_foreign_keys(table)
+
+        for fk in fks:
+            referred = fk.get("referred_table")
+            if referred and referred in tables:
+                deps[table].add(referred)
+
+    ordered: list[str] = []
+    remaining = {t: set(parents) for t, parents in deps.items()}
+
+    while remaining:
+        ready = sorted([t for t, parents in remaining.items() if not parents])
+        if not ready:
+            ordered.extend(sorted(remaining.keys()))
+            break
+
+        for t in ready:
+            ordered.append(t)
+            del remaining[t]
+
+        for _t, parents in remaining.items():
+            parents.difference_update(ready)
+
+    return ordered
+
+
+def _build_drop_sql(extra_tables: Iterable[str], extra_columns_by_table: dict[str, set[str]]) -> str:
+    lines: list[str] = []
+    lines.append("-- Generated by backend/scripts/supabase_schema_audit.py")
+    lines.append("-- Review carefully before executing. These statements are destructive.")
+    lines.append("")
+
+    extra_tables_list = list(extra_tables)
+
+    if extra_columns_by_table:
+        lines.append("-- Extra columns (present in DB but not in ORM)")
+        for table, cols in sorted(extra_columns_by_table.items()):
+            if not cols:
+                continue
+            for col in sorted(cols):
+                # Note: dropping columns with dependencies may require dropping constraints first.
+                lines.append(
+                    f"ALTER TABLE public.{_sql_ident(table)} DROP COLUMN IF EXISTS {_sql_ident(col)};"
+                )
+        lines.append("")
+
+    if extra_tables_list:
+        lines.append("-- Extra tables (present in DB but not in ORM)")
+        for table in extra_tables_list:
+            # Avoid CASCADE by default. If it fails due to dependencies, you can decide case-by-case.
+            lines.append(f"DROP TABLE IF EXISTS public.{_sql_ident(table)};")
+        lines.append("")
+
+    if not extra_tables_list and not extra_columns_by_table:
+        lines.append("-- No differences found. Nothing to drop.")
+
+    lines.append("-- End of script")
+    return "\n".join(lines) + "\n"
+
+
+def audit_engine(engine, expected_tables: dict[str, set[str]], allow_tables: set[str]) -> tuple[set[str], list[TableDiff]]:
+    actual_tables = set(_get_public_tables(engine))
+
+    expected_table_names = set(expected_tables.keys())
+    actual_public_tables = actual_tables - allow_tables
+
+    extra_tables = actual_public_tables - expected_table_names
+
+    table_diffs: list[TableDiff] = []
+    for table in sorted(expected_table_names & actual_public_tables):
+        actual_cols = _get_table_columns(engine, table)
+        expected_cols = expected_tables[table]
+        table_diffs.append(TableDiff(table=table, expected_columns=expected_cols, actual_columns=actual_cols))
+
+    return extra_tables, table_diffs
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Audit Supabase schema vs backend ORM")
+    parser.add_argument(
+        "--mode",
+        choices=["orm", "frontend"],
+        default="orm",
+        help=(
+            "Audit mode. 'orm' keeps everything defined in the backend ORM. "
+            "'frontend' keeps only tables required by the current frontend data submission flow (more aggressive)."
+        ),
+    )
+    parser.add_argument(
+        "--database-url",
+        default=os.getenv("DATABASE_URL"),
+        help="Main DB SQLAlchemy URL. Defaults to env DATABASE_URL (and backend/.env if present).",
+    )
+    parser.add_argument(
+        "--consent-database-url",
+        default=os.getenv("CONSENT_DATABASE_URL"),
+        help="Consent DB SQLAlchemy URL. Defaults to env CONSENT_DATABASE_URL (and backend/.env if present).",
+    )
+    parser.add_argument(
+        "--no-consent-db",
+        action="store_true",
+        help="Skip auditing the consent DB even if CONSENT_DATABASE_URL is set.",
+    )
+    parser.add_argument(
+        "--export",
+        default=None,
+        help="Write generated DROP SQL to this file (recommended).",
+    )
+    parser.add_argument(
+        "--apply",
+        action="store_true",
+        help="Execute generated DROP SQL against the database (DANGEROUS).",
+    )
+    parser.add_argument(
+        "--yes",
+        action="store_true",
+        help="Required with --apply to confirm destructive changes.",
+    )
+
+    args = parser.parse_args()
+
+    # Load backend/.env if present; this will not overwrite existing env vars.
+    load_dotenv(override=False)
+
+    database_url = args.database_url or os.getenv("DATABASE_URL")
+    consent_database_url = args.consent_database_url or os.getenv("CONSENT_DATABASE_URL")
+
+    if not database_url:
+        raise SystemExit("DATABASE_URL is required (set env var or pass --database-url)")
+
+    allow_tables = set(DEFAULT_ALLOW_TABLES_PUBLIC)
+
+    # MAIN DB
+    expected_main_all = _iter_metadata_tables(MainBase)
+    keep_main_tables = FRONTEND_REQUIRED_MAIN_TABLES if args.mode == "frontend" else None
+    expected_main = _filter_expected_tables(expected_main_all, keep_main_tables)
+    main_engine = create_engine(database_url, pool_pre_ping=True)
+    extra_tables, diffs = audit_engine(main_engine, expected_main, allow_tables)
+
+    extra_columns_by_table: dict[str, set[str]] = {
+        d.table: d.extra_columns for d in diffs if d.extra_columns
+    }
+
+    print(f"=== Main DB audit (public schema) mode={args.mode} ===")
+    print(f"Expected tables (ORM): {len(expected_main)}")
+    print(f"Actual tables (DB): {len(_get_public_tables(main_engine))}")
+    print(f"Extra tables (candidates to drop): {len(extra_tables)}")
+    if extra_tables:
+        for t in sorted(extra_tables):
+            print(f"  - {t}")
+
+    extra_cols_count = sum(len(v) for v in extra_columns_by_table.values())
+    print(f"Extra columns (candidates to drop): {extra_cols_count}")
+    for table, cols in sorted(extra_columns_by_table.items()):
+        print(f"  - {table}: {', '.join(sorted(cols))}")
+
+    # CONSENT DB (optional)
+    consent_sql = ""
+    if not args.no_consent_db and consent_database_url:
+        expected_consent_all = _iter_metadata_tables(ConsentBase)
+        keep_consent_tables = FRONTEND_REQUIRED_CONSENT_TABLES if args.mode == "frontend" else None
+        expected_consent = _filter_expected_tables(expected_consent_all, keep_consent_tables)
+        consent_engine = create_engine(consent_database_url, pool_pre_ping=True)
+        c_extra_tables, c_diffs = audit_engine(consent_engine, expected_consent, allow_tables)
+        c_extra_columns_by_table = {d.table: d.extra_columns for d in c_diffs if d.extra_columns}
+
+        print(f"\n=== Consent DB audit (public schema) mode={args.mode} ===")
+        print(f"Expected tables (ORM): {len(expected_consent)}")
+        print(f"Actual tables (DB): {len(_get_public_tables(consent_engine))}")
+        print(f"Extra tables (candidates to drop): {len(c_extra_tables)}")
+        if c_extra_tables:
+            for t in sorted(c_extra_tables):
+                print(f"  - {t}")
+
+        c_extra_cols_count = sum(len(v) for v in c_extra_columns_by_table.values())
+        print(f"Extra columns (candidates to drop): {c_extra_cols_count}")
+        for table, cols in sorted(c_extra_columns_by_table.items()):
+            print(f"  - {table}: {', '.join(sorted(cols))}")
+
+        ordered_c_extra_tables = _toposort_drop_order(consent_engine, set(c_extra_tables))
+        consent_sql = _build_drop_sql(ordered_c_extra_tables, c_extra_columns_by_table)
+
+    ordered_extra_tables = _toposort_drop_order(main_engine, set(extra_tables))
+    main_sql = _build_drop_sql(ordered_extra_tables, extra_columns_by_table)
+
+    combined_sql_parts = [
+        "-- MAIN DB (HAI database)\n" + main_sql,
+    ]
+    if consent_sql:
+        combined_sql_parts.append("-- CONSENT DB (PII)\n" + consent_sql)
+
+    combined_sql = "\n\n".join(combined_sql_parts)
+
+    if args.export:
+        with open(args.export, "w", encoding="utf-8") as f:
+            f.write(combined_sql)
+        print(f"\nWrote cleanup SQL to: {args.export}")
+
+    if args.apply:
+        if not args.yes:
+            raise SystemExit("Refusing to run --apply without --yes")
+
+        # Execute only MAIN DB statements by default.
+        # If you also want to apply consent DB statements, run the script separately
+        # pointing --database-url at CONSENT_DATABASE_URL.
+        print("\nApplying MAIN DB cleanup SQL (DANGEROUS)...")
+        with main_engine.begin() as conn:
+            for stmt in [s.strip() for s in main_sql.split(";") if s.strip() and not s.strip().startswith("--")]:
+                conn.execute(text(stmt))
+        print("Done.")
+
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

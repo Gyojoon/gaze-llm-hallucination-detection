@@ -3,6 +3,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy import func
 from typing import List
 import numpy as np
+from datetime import datetime
 from app.models.schemas import (
     GenerateTextRequest, GenerateTextResponse,
     VerifySpanRequest, VerifySpanResponse,
@@ -17,7 +18,13 @@ from app.models.db_schemas import (
     SessionDataExport, VerificationExport, GazeMetricsExport,
     UpdateUserFeedbackRequest, BulkGazeEventsRequest, GazeEventIn,
     QuestionnaireSubmitRequest,
-    TopicSelectionSubmitRequest
+    TopicSelectionSubmitRequest,
+    ConsentSubmitRequest,
+    ConsentSubmitResponse,
+    DemographicsSubmitRequest,
+    DemographicsSubmitResponse,
+    PostSurveySubmitRequest,
+    PostSurveySubmitResponse
 )
 from app.services.gemini_service import gemini_service
 from app.services.tobii_service import tobii_service
@@ -29,7 +36,11 @@ from app.database.models import (
     GazeEvent, Verification, GazeMetrics, Session as SessionModel,
     QuestionnaireResponse as QuestionnaireModel,
     QuestionnaireGazeData,
-    TopicSelection as TopicSelectionModel
+    TrialGazePoint,
+    TopicSelection as TopicSelectionModel,
+    Consent as ConsentModel,
+    Demographics as DemographicsModel,
+    PostSurvey as PostSurveyModel
 )
 from app.config.settings import GEMINI_MODEL_NAME, PII_API_KEY
 
@@ -47,6 +58,130 @@ def require_pii_api_key(x_api_key: str = Header(default=None)):
         return
     if x_api_key != PII_API_KEY:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid or missing API key")
+
+
+@router.post("/experiment/consent", response_model=ConsentSubmitResponse, dependencies=[Depends(require_pii_api_key)])
+def submit_consent(
+    request: ConsentSubmitRequest,
+    db: Session = Depends(get_db),
+    consent_db: Session = Depends(get_consent_db),
+):
+    """Persist pre-questionnaire consent.
+
+    Stores:
+    - consent_flags/future_share/consent_date in main DB (non-PII)
+    - signature in consent DB (PII)
+    """
+    session = db_service.get_session_by_id(db, request.session_id)
+    if not session:
+        raise HTTPException(status_code=404, detail="Session not found")
+
+    # 1) Upsert signature in consent DB (PII)
+    try:
+        existing_sig = consent_db.query(ConsentSignature).filter_by(session_id=request.session_id).first()
+        if existing_sig:
+            existing_sig.signature = request.signature
+            existing_sig.updated_at = datetime.utcnow()
+        else:
+            consent_db.add(ConsentSignature(session_id=request.session_id, signature=request.signature))
+        consent_db.commit()
+    except Exception as e:
+        consent_db.rollback()
+        logger.error("Failed to save consent signature: %s", str(e), exc_info=True)
+        raise HTTPException(status_code=500, detail="Failed to save consent signature")
+
+    # 2) Upsert consent flags in main DB (non-PII)
+    try:
+        existing = db.query(ConsentModel).filter_by(session_id=request.session_id).first()
+        if existing:
+            existing.consent_flags = request.consent_flags
+            existing.future_share = request.future_share
+            existing.consent_date = request.consent_date
+            existing.updated_at = datetime.utcnow()
+            db.commit()
+            db.refresh(existing)
+            return ConsentSubmitResponse(message="Consent updated", id=existing.id)
+
+        record = ConsentModel(
+            session_id=request.session_id,
+            consent_flags=request.consent_flags,
+            future_share=request.future_share,
+            consent_date=request.consent_date,
+        )
+        db.add(record)
+        db.commit()
+        db.refresh(record)
+        return ConsentSubmitResponse(message="Consent saved", id=record.id)
+    except Exception as e:
+        db.rollback()
+        logger.error("Failed to save consent flags: %s", str(e), exc_info=True)
+        raise HTTPException(status_code=500, detail="Failed to save consent")
+
+
+@router.post(
+    "/experiment/demographics",
+    response_model=DemographicsSubmitResponse,
+    dependencies=[Depends(require_pii_api_key)],
+)
+def submit_demographics(
+    request: DemographicsSubmitRequest,
+    db: Session = Depends(get_db),
+):
+    session = db_service.get_session_by_id(db, request.session_id)
+    if not session:
+        raise HTTPException(status_code=404, detail="Session not found")
+
+    try:
+        existing = db.query(DemographicsModel).filter_by(session_id=request.session_id).first()
+        if existing:
+            for field, value in request.model_dump(exclude={"session_id"}).items():
+                setattr(existing, field, value)
+            db.commit()
+            db.refresh(existing)
+            return DemographicsSubmitResponse(message="Demographics updated", id=existing.id)
+
+        record = DemographicsModel(session_id=request.session_id, **request.model_dump(exclude={"session_id"}))
+        db.add(record)
+        db.commit()
+        db.refresh(record)
+        return DemographicsSubmitResponse(message="Demographics saved", id=record.id)
+    except Exception as e:
+        db.rollback()
+        logger.error("Failed to save demographics: %s", str(e), exc_info=True)
+        raise HTTPException(status_code=500, detail="Failed to save demographics")
+
+
+@router.post(
+    "/experiment/post_survey",
+    response_model=PostSurveySubmitResponse,
+    dependencies=[Depends(require_pii_api_key)],
+)
+def submit_post_survey(
+    request: PostSurveySubmitRequest,
+    db: Session = Depends(get_db),
+):
+    session = db_service.get_session_by_id(db, request.session_id)
+    if not session:
+        raise HTTPException(status_code=404, detail="Session not found")
+
+    try:
+        existing = db.query(PostSurveyModel).filter_by(session_id=request.session_id).first()
+        if existing:
+            for field, value in request.model_dump(exclude={"session_id"}).items():
+                setattr(existing, field, value)
+            db.commit()
+            db.refresh(existing)
+            return PostSurveySubmitResponse(message="Post-survey updated", id=existing.id)
+
+        record = PostSurveyModel(session_id=request.session_id, **request.model_dump(exclude={"session_id"}))
+        db.add(record)
+        db.commit()
+        db.refresh(record)
+        return PostSurveySubmitResponse(message="Post-survey saved", id=record.id)
+    except Exception as e:
+        db.rollback()
+        logger.error("Failed to save post-survey: %s", str(e), exc_info=True)
+        raise HTTPException(status_code=500, detail="Failed to save post-survey")
 
 @router.get("/")
 async def root():
@@ -347,73 +482,44 @@ def submit_questionnaire(
         if not session:
             raise HTTPException(status_code=404, detail="Session not found")
 
-        # Normalize extent to None when user reports no hallucination
-        q2_extent = None if request.q1_type == "no" else request.q2_extent
-
         record = QuestionnaireModel(
             session_id=request.session_id,
             trial_id=request.trial_id,
-            q1_type=request.q1_type,
-            q2_extent=q2_extent,
-            q3_confidence=request.q3_confidence,
+            # New
+            q1_hallucinated=request.q1_hallucinated,
+            q2_mental_demand=request.q2_mental_demand,
             started_at_ms=request.started_at_ms,
             finished_reading_at_ms=request.finished_reading_at_ms,
             submitted_at_ms=request.submitted_at_ms,
         )
 
-        questionnaire_gaze = None
-        if (
-            request.questionnaire_start_time_ms is not None
-            and request.submitted_at_ms is not None
-            and request.questionnaire_gaze_points is not None
-        ):
-            gaze_points = request.questionnaire_gaze_points
-            duration_ms = request.submitted_at_ms - request.questionnaire_start_time_ms
-
-            valid_points = [p for p in gaze_points if p.get("x") is not None and p.get("y") is not None]
-            total_samples = len(gaze_points)
-            valid_samples = len(valid_points)
-            missing_percentage = (total_samples - valid_samples) / total_samples if total_samples > 0 else 1.0
-
-            if valid_points:
-                x_vals = [p["x"] for p in valid_points]
-                y_vals = [p["y"] for p in valid_points]
-                mean_x = float(np.mean(x_vals))
-                mean_y = float(np.mean(y_vals))
-                std_x = float(np.std(x_vals))
-                std_y = float(np.std(y_vals))
-            else:
-                mean_x = mean_y = std_x = std_y = None
-
-            questionnaire_gaze = QuestionnaireGazeData(
-                session_id=request.session_id,
-                trial_id=request.trial_id,
-                questionnaire_start_time=request.questionnaire_start_time_ms * 1000,  # convert to microseconds
-                questionnaire_end_time=request.submitted_at_ms * 1000,  # convert to microseconds
-                questionnaire_duration_ms=duration_ms,
-                raw_gaze_count=len(gaze_points),
-                total_samples=total_samples,
-                valid_samples=valid_samples,
-                missing_percentage=missing_percentage,
-                mean_x=mean_x,
-                mean_y=mean_y,
-                std_x=std_x,
-                std_y=std_y,
-            )
+        # Store combined trial gaze points (reading + in-trial questionnaire).
+        # Prefer the new field; fall back to legacy questionnaire_gaze_points.
+        gaze_points = request.trial_gaze_points or request.questionnaire_gaze_points
+        if gaze_points:
+            try:
+                points = [
+                    TrialGazePoint(
+                        session_id=request.session_id,
+                        trial_id=request.trial_id,
+                        timestamp=float(p.get("timestamp")),
+                        x=float(p.get("x")),
+                        y=float(p.get("y")),
+                        left_validity=p.get("left_validity"),
+                        right_validity=p.get("right_validity"),
+                    )
+                    for p in gaze_points
+                    if p.get("timestamp") is not None and p.get("x") is not None and p.get("y") is not None
+                ]
+                if points:
+                    db.bulk_save_objects(points)
+            except Exception as e:
+                logger.error("Failed to store trial gaze points: %s", str(e), exc_info=True)
+                raise HTTPException(status_code=500, detail="Error saving trial gaze points")
 
         db.add(record)
-        if questionnaire_gaze:
-            db.add(questionnaire_gaze)
         db.commit()
         db.refresh(record)
-        if questionnaire_gaze:
-            db.refresh(questionnaire_gaze)
-            logger.info(
-                "Questionnaire gaze data saved for trial %s: %d points, %.0fms duration",
-                request.trial_id,
-                len(request.questionnaire_gaze_points),
-                questionnaire_gaze.questionnaire_duration_ms,
-            )
 
         logger.info(f"Questionnaire saved successfully for session {request.session_id}, trial {request.trial_id}")
         return {"id": record.id, "message": "Questionnaire saved"}

@@ -27,6 +27,13 @@ def main():
     database.initialize()
     consent_database.initialize()
 
+    if not hasattr(Demographics, "signature"):
+        logger.warning(
+            "Demographics.signature is not present in the current schema. "
+            "This migration is only applicable before Alembic revision 008."
+        )
+        return
+
     migrated = 0
     skipped = 0
 

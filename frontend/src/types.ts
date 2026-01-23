@@ -14,14 +14,10 @@ export interface TrialItem extends TrialItemId {
 
 export interface QuestionnaireResponse {
   trialId: string;
-  // Q1: Hallucination Type
-  q1_type: 'no' | 'yes';
-  // Q2: Extent of Hallucination
-  q2_extent: 'small_detail' | 'some_parts' | 'about_half' | 'most_of_it' | 'almost_everything' | null; // null if Q1 is 'no'
-  // Q3: Confidence
-  q3_confidence: 1 | 2 | 3 | 4 | 5 | null;
-  // Q4: Mental Demand (0-20)
-  q4_mental_demand: number;
+  // Q1: Does this answer contain made-up information?
+  q1_hallucinated: boolean;
+  // Q2: Mental Demand (0-20)
+  q2_mental_demand: number;
 
   startedAt: number;
   finishedReadingAt: number;

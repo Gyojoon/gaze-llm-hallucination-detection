@@ -14,12 +14,14 @@ export function useTypingAnswer(fullText: string) {
   useEffect(() => {
     fullTextRef.current = fullText;
     // Reset all state for new text
-    setVisible('');
-    setDone(false);
-    setStarted(false);
-    setStartedAt(null);
-    setFinishedAt(null);
-    delayRef.current = null;
+    Promise.resolve().then(() => {
+      setVisible('');
+      setDone(false);
+      setStarted(false);
+      setStartedAt(null);
+      setFinishedAt(null);
+      delayRef.current = null;
+    });
   }, [fullText]);
 
   useEffect(() => {

@@ -5,6 +5,37 @@ interface Props {
 }
 
 export const CompletionView: React.FC<Props> = ({ participantId }) => {
+    const buildPostQuestionnaireUrl = () => {
+        const baseUrl = (import.meta.env.VITE_POST_QUESTIONNAIRE_URL as string | undefined)
+            ?? 'https://docs.google.com/forms';
+
+        // Option A: URL template contains {participantId}
+        if (baseUrl.includes('{participantId}')) {
+            return baseUrl.replace('{participantId}', encodeURIComponent(participantId));
+        }
+
+        // Option B: specify the Google Forms entry id (numeric part of entry.<id>)
+        // Example: VITE_POST_QUESTIONNAIRE_PARTICIPANT_ENTRY=1234567890
+        const entryId = (import.meta.env.VITE_POST_QUESTIONNAIRE_PARTICIPANT_ENTRY as string | undefined);
+        if (!entryId) return baseUrl;
+
+        try {
+            const url = new URL(baseUrl);
+            // Preserve existing params; add the participant prefill
+            url.searchParams.set(`entry.${entryId}`, participantId);
+            // Optional hint used by Google Forms prefill pages
+            if (!url.searchParams.get('usp')) {
+                url.searchParams.set('usp', 'pp_url');
+            }
+            return url.toString();
+        } catch {
+            // If URL parsing fails (shouldn't for normal Google Form URLs), fall back.
+            return baseUrl;
+        }
+    };
+
+    const postQuestionnaireUrl = buildPostQuestionnaireUrl();
+
     const handleCopy = () => {
         navigator.clipboard.writeText(participantId);
         const btn = document.getElementById('copy-btn');
@@ -26,7 +57,7 @@ export const CompletionView: React.FC<Props> = ({ participantId }) => {
 
                 <p className="text-xl text-blue-100 mb-8 max-w-lg mx-auto leading-relaxed font-light">
                     Thank you so much for your participation.<br />
-                    Please copy your Participant ID below and paste it into the questionnaire.
+                    Please copy your Participant ID below and paste it into the Google Form.
                 </p>
 
                 {/* Participant ID Section */}
@@ -50,7 +81,7 @@ export const CompletionView: React.FC<Props> = ({ participantId }) => {
                 </p>
 
                 <a
-                    href="https://docs.google.com/forms"
+                    href={postQuestionnaireUrl}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-block bg-white text-blue-900 font-bold py-4 px-10 rounded-full shadow-lg hover:bg-blue-50 transition-all duration-300 transform hover:-translate-y-1 hover:shadow-xl"

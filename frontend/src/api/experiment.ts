@@ -10,12 +10,8 @@ interface GazePoint {
   right_validity: boolean;
 }
 
-// Store gaze points in memory during reading phase
+// Store gaze points in memory for the whole trial (reading + in-trial questionnaire).
 let gazeBuffer: GazePoint[] = [];
-
-// Store gaze points during questionnaire period (separate from reading)
-let questionnaireGazeBuffer: GazePoint[] = [];
-let isTrackingQuestionnaire = false;
 
 /**
  * Start buffering gaze points for the current trial
@@ -23,7 +19,6 @@ let isTrackingQuestionnaire = false;
  */
 export function startGazeBuffering() {
   gazeBuffer = [];
-  isTrackingQuestionnaire = false;
 }
 
 /**
@@ -33,32 +28,6 @@ export function getAndClearGazeBuffer() {
   const buffer = [...gazeBuffer];
   gazeBuffer = [];
   return buffer;
-}
-
-/**
- * Start buffering gaze points during questionnaire
- * Call this when questionnaire appears after "Rate Response"
- */
-export function startQuestionnaireGazeTracking() {
-  questionnaireGazeBuffer = [];
-  isTrackingQuestionnaire = true;
-}
-
-/**
- * Get the questionnaire gaze buffer and clear it
- */
-export function getAndClearQuestionnaireGazeBuffer() {
-  const buffer = [...questionnaireGazeBuffer];
-  questionnaireGazeBuffer = [];
-  isTrackingQuestionnaire = false;
-  return buffer;
-}
-
-/**
- * Stop questionnaire gaze tracking without clearing buffer
- */
-export function stopQuestionnaireGazeTracking() {
-  isTrackingQuestionnaire = false;
 }
 
 /**
@@ -75,36 +44,26 @@ export function recordGazePoint(x: number, y: number, timestamp: number) {
     right_validity: true
   };
 
-  // Route to questionnaire buffer if tracking questionnaire
-  if (isTrackingQuestionnaire) {
-    if (questionnaireGazeBuffer.length < 10000) {
-      questionnaireGazeBuffer.push(point);
-    }
-  } else {
-    // Otherwise route to reading buffer
-    if (gazeBuffer.length < 10000) {
-      gazeBuffer.push(point);
-    }
+  // Single combined buffer for the whole trial.
+  if (gazeBuffer.length < 20000) {
+    gazeBuffer.push(point);
   }
 }
 
 export async function submitQuestionnaire(
   sessionId: number,
   resp: QuestionnaireResponse,
-  questionnaireStartTime?: number,
-  questionnaireGazePoints?: GazePoint[]
+  trialGazePoints?: GazePoint[]
 ) {
   const payload = {
     session_id: sessionId,
     trial_id: resp.trialId,
-    q1_type: resp.q1_type,
-    q2_extent: resp.q2_extent,
-    q3_confidence: resp.q3_confidence,
+    q1_hallucinated: resp.q1_hallucinated,
+    q2_mental_demand: resp.q2_mental_demand,
     started_at_ms: resp.startedAt,
     finished_reading_at_ms: resp.finishedReadingAt,
     submitted_at_ms: resp.submittedAt,
-    questionnaire_start_time_ms: questionnaireStartTime,
-    questionnaire_gaze_points: questionnaireGazePoints,
+    trial_gaze_points: trialGazePoints,
   };
 
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
@@ -219,6 +178,44 @@ export async function submitTopicSelection(sessionId: number, selectedTopicIds: 
   if (!res.ok) {
     const text = await res.text();
     throw new Error(`Failed to submit topic selection: ${res.status} ${text}`);
+  }
+  return res.json();
+}
+
+/**
+ * Submit pre-experiment informed consent (flags + signature).
+ * Persists non-PII consent flags in main DB and signature in consent DB.
+ */
+export async function submitConsent(
+  sessionId: number,
+  consentFlags: Record<string, boolean>,
+  futureShare: boolean,
+  consentDate: string,
+  signature: string
+) {
+  const payload = {
+    session_id: sessionId,
+    consent_flags: consentFlags,
+    future_share: futureShare,
+    consent_date: consentDate,
+    signature,
+  };
+
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  const apiKey = import.meta.env.VITE_PII_API_KEY;
+  if (apiKey) {
+    headers['X-API-Key'] = apiKey;
+  }
+
+  const res = await fetch(`${BASE_URL}/api/experiment/consent`, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify(payload),
+  });
+
+  if (!res.ok) {
+    const text = await res.text();
+    throw new Error(`Failed to submit consent: ${res.status} ${text}`);
   }
   return res.json();
 }

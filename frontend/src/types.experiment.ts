@@ -15,14 +15,10 @@ export interface TrialItem extends TrialItemId {
 
 export interface QuestionnaireResponse {
   trialId: string;
-  // Q1: Hallucination Type
-  q1_type: 'no' | 'yes';
-  // Q2: Extent of Hallucination (Removed/Deprecated)
-  q2_extent: string | null;
-  // Q3: Confidence (Removed/Deprecated)
-  q3_confidence: number | null;
-  // Q2 (New): Mental Demand (0-20)
-  q4_mental_demand: number; // Keeping internal key name but logic treats it as Q2
+  // Q1: Does this answer contain made-up information?
+  q1_hallucinated: boolean;
+  // Q2: Mental Demand (0-20)
+  q2_mental_demand: number;
 
   startedAt: number;
   finishedReadingAt: number;

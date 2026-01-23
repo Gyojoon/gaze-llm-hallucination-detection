@@ -28,7 +28,10 @@ class Database:
         self.SessionLocal = None
         
     def initialize(self):
-        """Create database engine and tables."""
+        """Create database engine and session factory.
+
+        Schema management is handled via Alembic migrations (no runtime create_all).
+        """
         logger.info(f"Initializing database: {self.database_url}")
         
         # Create engine with connection pooling
@@ -45,10 +48,7 @@ class Database:
             autoflush=False,
             bind=self.engine
         )
-        
-        # Create all tables
-        Base.metadata.create_all(bind=self.engine)
-        logger.info("Database tables created successfully")
+        logger.info("Database initialized (schema via Alembic)")
         
     def get_session(self) -> SQLSession:
         """Get a new database session.
@@ -99,6 +99,10 @@ class ConsentDatabase:
         self.SessionLocal = None
 
     def initialize(self):
+        if not self.database_url:
+            raise RuntimeError(
+                "CONSENT_DATABASE_URL is not configured. Set CONSENT_DATABASE_URL to enable consent signature storage."
+            )
         logger.info("Initializing consent database connection (Supabase pooler)...")
         self.engine = create_engine(
             self.database_url,
@@ -110,8 +114,7 @@ class ConsentDatabase:
             autoflush=False,
             bind=self.engine,
         )
-        ConsentBase.metadata.create_all(bind=self.engine)
-        logger.info("Consent database tables ready")
+        logger.info("Consent database initialized (schema via Alembic)")
 
     def get_session(self) -> SQLSession:
         if not self.SessionLocal:
@@ -157,6 +160,14 @@ def get_db():
 
 def get_consent_db():
     """FastAPI dependency to get a consent DB session."""
+    if not consent_database.database_url:
+        # Avoid failing at import time; fail only when the dependency is actually used.
+        from fastapi import HTTPException
+
+        raise HTTPException(
+            status_code=500,
+            detail="CONSENT_DATABASE_URL is not configured on the server",
+        )
     db = consent_database.get_session()
     try:
         yield db

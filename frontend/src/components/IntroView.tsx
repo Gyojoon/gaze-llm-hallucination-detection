@@ -1,7 +1,27 @@
 import React, { useState } from 'react';
 
+export type ConsentPayload = {
+    consent: {
+        readStudyInfo: boolean;
+        minAge: boolean;
+        readInfo: boolean;
+        voluntary: boolean;
+        eyeTracking: boolean;
+        demographics: boolean;
+        response: boolean;
+        anonymized: boolean;
+        agree: boolean;
+        futureShare: boolean;
+    };
+    signature: string;
+    consentDate: string;
+};
+
+type ConsentState = ConsentPayload['consent'];
+type ConfirmationKey = Exclude<keyof ConsentState, 'futureShare'>;
+
 interface Props {
-    onComplete: () => void;
+    onComplete: (payload: ConsentPayload) => void;
     onSkip: () => void;
 }
 
@@ -142,7 +162,7 @@ export const IntroView: React.FC<Props> = ({ onComplete }) => {
                         </div>
 
                         <div className="space-y-3">
-                            {[
+                            {([
                                 { k: 'readStudyInfo', label: 'I have read and understood the study purpose.' },
                                 { k: 'minAge', label: 'I confirm that I am at least 18 years old.' },
                                 { k: 'readInfo', label: 'I have read the study information provided.' },
@@ -151,11 +171,11 @@ export const IntroView: React.FC<Props> = ({ onComplete }) => {
                                 { k: 'demographics', label: 'I consent to the collection of demographic info.' },
                                 { k: 'anonymized', label: 'I understand my data will be anonymized.' },
                                 { k: 'agree', label: 'I agree to participate in this study.' },
-                            ].map(({ k, label }) => (
+                            ] as const satisfies ReadonlyArray<{ k: ConfirmationKey; label: string }>).map(({ k, label }) => (
                                 <label key={k} className="flex items-start gap-3 cursor-pointer group">
                                     <input
                                         type="checkbox"
-                                        checked={(consent as any)[k]}
+                                        checked={consent[k]}
                                         onChange={(e) => setConsent({ ...consent, [k]: e.target.checked })}
                                         className="mt-1 w-4 h-4 text-blue-600 rounded border-gray-300 focus:ring-blue-500 transition-colors"
                                     />
@@ -201,7 +221,7 @@ export const IntroView: React.FC<Props> = ({ onComplete }) => {
 
                     <div>
                         <button
-                            onClick={() => isFormValid && onComplete()}
+                            onClick={() => isFormValid && onComplete({ consent, signature, consentDate })}
                             disabled={!isFormValid}
                             className={`px-8 py-3 rounded-lg font-semibold transition-colors shadow-sm
                                 ${isFormValid

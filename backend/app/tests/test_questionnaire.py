@@ -5,7 +5,7 @@ from sqlalchemy.orm import sessionmaker
 
 from app.api import endpoints
 from app.database.database import get_db
-from app.database.models import Base, Session as SessionModel, QuestionnaireGazeData
+from app.database.models import Base, Session as SessionModel, TrialGazePoint
 
 # Configure an in-memory database for isolated testing
 from sqlalchemy.pool import StaticPool
@@ -40,7 +40,7 @@ endpoints.PII_API_KEY = "test-key"
 client = TestClient(app)
 
 
-def test_submit_questionnaire_persists_empty_gaze_array():
+def test_submit_questionnaire_accepts_empty_gaze_array():
     # Arrange: seed a session required by the endpoint
     with TestingSessionLocal() as db:
         session = SessionModel(session_id="session-1", participant_id="p-1")
@@ -51,14 +51,12 @@ def test_submit_questionnaire_persists_empty_gaze_array():
     payload = {
         "session_id": session.id,
         "trial_id": "trial-1",
-        "q1_type": "no",
-        "q2_extent": None,
-        "q3_confidence": 3,
+        "q1_hallucinated": False,
+        "q2_mental_demand": 10,
         "started_at_ms": 1000,
         "finished_reading_at_ms": 1500,
         "submitted_at_ms": 2000,
-        "questionnaire_start_time_ms": 1800,
-        "questionnaire_gaze_points": [],
+        "trial_gaze_points": [],
     }
 
     # Act
@@ -72,11 +70,5 @@ def test_submit_questionnaire_persists_empty_gaze_array():
     assert resp.status_code == 200, resp.text
 
     with TestingSessionLocal() as db:
-        gaze_records = db.query(QuestionnaireGazeData).all()
-        assert len(gaze_records) == 1
-        saved = gaze_records[0]
-        assert saved.raw_gaze_count == 0
-        assert saved.total_samples == 0
-        assert saved.valid_samples == 0
-        assert saved.missing_percentage == 1.0
-        assert saved.questionnaire_duration_ms == 200.0
+        gaze_records = db.query(TrialGazePoint).all()
+        assert len(gaze_records) == 0

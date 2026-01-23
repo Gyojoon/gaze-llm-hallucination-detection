@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { useTypingAnswer } from '../hooks/useTypingAnswer';
 import { Questionnaire } from './Questionnaire';
 import { QuestionnaireResponse } from '../types';
@@ -6,11 +6,8 @@ import { TrialItem } from '../types.experiment';
 import { GazeOverlay } from './GazeOverlay';
 import {
   submitQuestionnaire,
-  submitDoneReading,
   startGazeBuffering,
-  getAndClearGazeBuffer,
-  startQuestionnaireGazeTracking,
-  getAndClearQuestionnaireGazeBuffer
+  getAndClearGazeBuffer
 } from '../api/experiment';
 
 const formatTextToParagraphs = (text: string) => text.split('\n').map((p, i) => (
@@ -36,27 +33,19 @@ export const ExperimentRunner: React.FC<Props> = ({ sessionId, trials, onComplet
   const [isThinking, setIsThinking] = useState(false);
   const [waitingForResponse, setWaitingForResponse] = useState(false);
   const [showQuestionnaire, setShowQuestionnaire] = useState(false);
-  const [questionnaireStartTime, setQuestionnaireStartTime] = useState<number | null>(null);
-  const [isGazeTrackingActive, setIsGazeTrackingActive] = useState(false);
+  const [finishedReadingAtMs, setFinishedReadingAtMs] = useState<number | null>(null);
 
   const current = trials[index];
   // Delay typing start until we actually show the assistant response to avoid pre-generating during the "Thinking" phase.
   const typing = useTypingAnswer(waitingForResponse ? current?.aiAnswer ?? '' : '');
 
-  // Start gaze buffering when typing starts and enable gaze overlay
-  useEffect(() => {
-    if (typing.startedAt) {
-      startGazeBuffering();
-      setIsGazeTrackingActive(true);
-    }
-  }, [typing.startedAt]);
+  // Avoid calling Date.now() during render (React purity rule).
+  // We only need a stable timestamp value for payloads; when a user clicks
+  // "Done reading" we set `finishedReadingAtMs`.
+  const finishedReadingAtForQuestionnaire = finishedReadingAtMs ?? (typing.startedAt ?? 0);
 
-  // Stop gaze tracking when questionnaire appears
-  useEffect(() => {
-    if (showQuestionnaire) {
-      setIsGazeTrackingActive(false);
-    }
-  }, [showQuestionnaire]);
+  // Keep gaze tracking active through the in-trial questionnaire.
+  const isGazeTrackingActive = Boolean(typing.startedAt);
 
   const handleQuestionClick = () => {
     if (waitingForResponse || isThinking || showQuestionnaire || !current) return;
@@ -65,6 +54,7 @@ export const ExperimentRunner: React.FC<Props> = ({ sessionId, trials, onComplet
     setIsThinking(true);
     setTimeout(() => {
       setIsThinking(false);
+      startGazeBuffering();
       setWaitingForResponse(true);
     }, 2000);
   };
@@ -72,32 +62,10 @@ export const ExperimentRunner: React.FC<Props> = ({ sessionId, trials, onComplet
   const handleDoneReading = async () => {
     if (!sessionId || !current) return;
 
-    const gazePoints = getAndClearGazeBuffer();
-    const finishedReadingAt = Date.now();
+    setFinishedReadingAtMs(Date.now());
 
-    try {
-      await submitDoneReading(
-        sessionId,
-        current.id,
-        typing.startedAt ?? 0,
-        finishedReadingAt,
-        gazePoints
-      );
-    } catch (e) {
-      console.error('Failed to submit done reading', e);
-      if (import.meta.env.DEV) {
-        console.warn('Backend unavailable (Offline Mode). Proceeding anyway.');
-      } else {
-        // In production, we might want to stop here or retry, but for now we log.
-        // If strict data integrity is required, return here.
-      }
-    }
-
-    // Proceed to questionnaire regardless of backend status (for offline testing)
-    const questionnaireStart = Date.now();
-    setQuestionnaireStartTime(questionnaireStart);
-    startQuestionnaireGazeTracking();
-    setIsGazeTrackingActive(false);
+    // We no longer submit a separate "reading period" payload.
+    // The gaze buffer is kept intact and submitted together with questionnaire answers.
     setShowQuestionnaire(true);
   };
 
@@ -108,13 +76,12 @@ export const ExperimentRunner: React.FC<Props> = ({ sessionId, trials, onComplet
     }
 
     try {
-      const questionnaireGazePoints = getAndClearQuestionnaireGazeBuffer();
+      const trialGazePoints = getAndClearGazeBuffer();
 
       await submitQuestionnaire(
         sessionId,
         resp,
-        questionnaireStartTime ?? undefined,
-        questionnaireGazePoints.length > 0 ? questionnaireGazePoints : undefined
+        trialGazePoints.length > 0 ? trialGazePoints : undefined
       );
     } catch (e) {
       console.error('Failed to submit questionnaire:', e);
@@ -131,7 +98,7 @@ export const ExperimentRunner: React.FC<Props> = ({ sessionId, trials, onComplet
       setIsThinking(false);
       setWaitingForResponse(false);
       setShowQuestionnaire(false);
-      setQuestionnaireStartTime(null);
+      setFinishedReadingAtMs(null);
       setIndex(i => i + 1);
     } else {
       onComplete();
@@ -165,13 +132,15 @@ export const ExperimentRunner: React.FC<Props> = ({ sessionId, trials, onComplet
         </div>
 
         <div className="flex items-center gap-4">
-          <button
-            onClick={onComplete}
-            className="px-3 py-1 bg-red-100 hover:bg-red-200 text-red-700 rounded text-sm font-semibold transition-colors"
-            title="Skip remaining trials and go to survey"
-          >
-            Skip to Review (Dev)
-          </button>
+          {import.meta.env.DEV && (
+            <button
+              onClick={onComplete}
+              className="px-3 py-1 bg-red-100 hover:bg-red-200 text-red-700 rounded text-sm font-semibold transition-colors"
+              title="Skip remaining trials and go to survey"
+            >
+              Skip to Review (Dev)
+            </button>
+          )}
           <div className="w-32 h-2 bg-gray-100 rounded-full overflow-hidden">
             <div
               className="h-full bg-blue-500 transition-all duration-300 ease-out"
@@ -277,7 +246,7 @@ export const ExperimentRunner: React.FC<Props> = ({ sessionId, trials, onComplet
             <Questionnaire
               trialId={current.id}
               startedAt={typing.startedAt ?? 0}
-              finishedReadingAt={questionnaireStartTime ?? 0}
+              finishedReadingAt={finishedReadingAtForQuestionnaire}
               onSubmit={handleSubmitQuestionnaire}
             />
           </div>

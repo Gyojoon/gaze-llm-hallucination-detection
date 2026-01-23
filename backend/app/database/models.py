@@ -26,6 +26,146 @@ class Session(Base):
     text_generations = relationship("TextGeneration", back_populates="session", cascade="all, delete-orphan")
     verifications = relationship("Verification", back_populates="session", cascade="all, delete-orphan")
     interactions = relationship("UserInteraction", back_populates="session", cascade="all, delete-orphan")
+    consent = relationship("Consent", back_populates="session", cascade="all, delete-orphan", uselist=False)
+    demographics = relationship("Demographics", back_populates="session", cascade="all, delete-orphan", uselist=False)
+    post_survey = relationship("PostSurvey", back_populates="session", cascade="all, delete-orphan", uselist=False)
+
+
+class Consent(Base):
+    """Stores pre-questionnaire consent flags for a session (non-PII).
+
+    PII such as participant signature/name should be stored in the separate consent DB.
+    """
+
+    __tablename__ = "consents"
+
+    id = Column(Integer, primary_key=True, index=True)
+    session_id = Column(
+        Integer,
+        ForeignKey("sessions.id", ondelete="CASCADE"),
+        nullable=False,
+        unique=True,
+        index=True,
+    )
+
+    consent_flags = Column(JSON, nullable=False)  # flexible schema for evolving consent checkboxes
+    future_share = Column(Boolean, nullable=False, default=False)
+    consent_date = Column(String(50), nullable=False)
+
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    updated_at = Column(DateTime, default=datetime.utcnow, nullable=False, onupdate=datetime.utcnow)
+
+    session = relationship("Session", back_populates="consent")
+
+    __table_args__ = (
+        Index("idx_consents_session_unique", "session_id", unique=True),
+    )
+
+
+class Demographics(Base):
+    """Stores pre-experiment demographics for a session.
+
+    Note: PII such as participant signatures should not be stored here.
+    """
+
+    __tablename__ = "demographics"
+
+    id = Column(Integer, primary_key=True, index=True)
+    session_id = Column(
+        Integer,
+        ForeignKey("sessions.id", ondelete="CASCADE"),
+        nullable=False,
+        unique=True,
+        index=True,
+    )
+
+    age = Column(Integer, nullable=False)
+    gender = Column(String(50), nullable=False)
+    gender_self_describe = Column(String(100))
+    race = Column(String(50))
+    race_other = Column(String(100))
+
+    education = Column(String(100), nullable=False)
+    education_other = Column(String(200))
+    field_of_study = Column(String(100), nullable=False)
+    field_of_study_other = Column(String(200))
+    english_proficiency = Column(String(50), nullable=False)
+
+    llm_usage_frequency = Column(String(50), nullable=False)
+    ai_trust = Column(String(50), nullable=False)
+    ai_hallucination_experience = Column(String(50), nullable=False)
+
+    vision_conditions = Column(JSON, nullable=False)
+    vision_condition_other = Column(String(200))
+
+    privacy_consent = Column(Boolean, nullable=False)
+    share_data_consent = Column(Boolean, nullable=False)
+    summary_consent = Column(Boolean, nullable=True)
+    consent_date = Column(String(50), nullable=False)
+
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+    session = relationship("Session", back_populates="demographics")
+
+    __table_args__ = (
+        Index("idx_demographics_session_unique", "session_id", unique=True),
+    )
+
+
+class PostSurvey(Base):
+    """Stores post-experiment questionnaire responses (non-PII)."""
+
+    __tablename__ = "post_surveys"
+
+    id = Column(Integer, primary_key=True, index=True)
+    session_id = Column(
+        Integer,
+        ForeignKey("sessions.id", ondelete="CASCADE"),
+        nullable=False,
+        unique=True,
+        index=True,
+    )
+
+    # Free-text comment
+    comments = Column(Text)
+
+    # LLM usage
+    llm_usage_models = Column(JSON)
+    llm_usage_models_other = Column(String(200))
+    llm_usage_history = Column(String(50))
+    llm_usage_frequency = Column(String(50))
+    llm_usage_tasks = Column(JSON)
+    llm_usage_tasks_other = Column(String(200))
+
+    # Trust / critical thinking
+    trust_dismay = Column(String(20))
+    trust_wellbeing = Column(String(20))
+    trust_prompting = Column(String(20))
+    trust_rely = Column(String(20))
+    trust_last_word = Column(String(20))
+    trust_more_than_people = Column(String(20))
+
+    critical_reliant = Column(String(20))
+    critical_security = Column(String(20))
+    critical_exposure = Column(String(20))
+    critical_fact_check = Column(String(20))
+    critical_dependent = Column(String(20))
+
+    literacy_black_box = Column(String(100))
+    tech_understand = Column(String(20))
+    tech_basic = Column(String(20))
+
+    errors_description = Column(Text)
+    errors_verification_strategy = Column(Text)
+    errors_confidence = Column(String(20))
+
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+    session = relationship("Session", back_populates="post_survey")
+
+    __table_args__ = (
+        Index("idx_post_survey_session_unique", "session_id", unique=True),
+    )
 
 
 class GazeEvent(Base):
@@ -192,13 +332,10 @@ class QuestionnaireResponse(Base):
     timestamp = Column(DateTime, default=datetime.utcnow, nullable=False, index=True)
 
     trial_id = Column(String(100), nullable=False, index=True)
-    # Q1: Hallucination Type
-    q1_type = Column(String(50), nullable=False)  # 'no' | 'factual_incorrectness' | 'invention' | 'irrelevant_output' | 'logical_contradiction'
-    # Q2: Extent of Hallucination
-    q2_extent = Column(String(50))  # 'small_detail' | 'some_parts' | 'about_half' | 'most_of_it' | 'almost_everything' | null (if Q1 is 'no')
-    # Q3: Confidence
-    q3_confidence = Column(Integer, nullable=True)  # 1..5
-    q4_mental_demand = Column(Integer, nullable=True)  # 0..20
+    # Q1: Does this answer contain made-up information?
+    q1_hallucinated = Column(Boolean, nullable=False)
+    # Q2: Mental demand (0-20)
+    q2_mental_demand = Column(Integer, nullable=False)
 
     started_at_ms = Column(Float)
     finished_reading_at_ms = Column(Float)
@@ -447,6 +584,37 @@ class UserGazeData(Base):
     
     __table_args__ = (
         Index('idx_user_gaze_session', 'session_id'),
+    )
+
+
+class TrialGazePoint(Base):
+    """Stores raw gaze points for a single trial (combined period).
+
+    Intended to capture gaze during the whole trial, including reading and the
+    question/answering UI under the text, without splitting into separate phases.
+    """
+
+    __tablename__ = "trial_gaze_points"
+
+    id = Column(Integer, primary_key=True, index=True)
+    session_id = Column(Integer, ForeignKey("sessions.id", ondelete="CASCADE"), nullable=False, index=True)
+    trial_id = Column(String(100), nullable=False, index=True)
+
+    # Client timestamps (ms since epoch / Date.now())
+    timestamp = Column(Float, nullable=False, index=True)
+
+    x = Column(Float, nullable=False)
+    y = Column(Float, nullable=False)
+    left_validity = Column(Boolean)
+    right_validity = Column(Boolean)
+
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+    session = relationship("Session", backref="trial_gaze_points")
+
+    __table_args__ = (
+        Index("idx_trial_gaze_points_session_trial", "session_id", "trial_id"),
+        Index("idx_trial_gaze_points_session_ts", "session_id", "timestamp"),
     )
 
 

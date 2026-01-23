@@ -32,3 +32,10 @@ pythonpath = [
     "."
 ]
 
+# Only collect real unit tests. The backend/scripts folder contains runnable scripts
+# that may share filenames with tests (e.g. test_questionnaire.py), which can cause
+# import-file mismatch errors during collection.
+testpaths = [
+    "app/tests"
+]
+

@@ -46,7 +46,7 @@ export function ConnectionStatus() {
           eyeTracker: eyeTrackerOk ? 'connected' : 'disconnected',
           backendUrl: baseUrl
         });
-      } catch (error) {
+      } catch {
         setStatus(prev => ({
           ...prev,
           backend: 'disconnected',

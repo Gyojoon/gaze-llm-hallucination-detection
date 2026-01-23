@@ -10,8 +10,7 @@ interface Props {
 }
 
 export const Questionnaire: React.FC<Props> = ({ trialId, startedAt, finishedReadingAt, onSubmit }) => {
-  const [q1, setQ1] = useState<QuestionnaireResponse['q1_type'] | null>(null);
-  // Q4 becomes our new Q2
+  const [q1, setQ1] = useState<boolean | null>(null);
   const [q4, setQ4] = useState<number | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -21,7 +20,7 @@ export const Questionnaire: React.FC<Props> = ({ trialId, startedAt, finishedRea
   };
 
   const submitData = async () => {
-    if (!q1 || q4 === null) {
+    if (q1 === null || q4 === null) {
       console.warn('Validation failed:', { q1, q4 });
       return;
     }
@@ -31,10 +30,8 @@ export const Questionnaire: React.FC<Props> = ({ trialId, startedAt, finishedRea
     try {
       const resp: QuestionnaireResponse = {
         trialId,
-        q1_type: q1,
-        q2_extent: null, // Removed
-        q3_confidence: null, // Removed
-        q4_mental_demand: q4,
+        q1_hallucinated: q1,
+        q2_mental_demand: q4,
         startedAt,
         finishedReadingAt,
         submittedAt: Date.now()
@@ -51,9 +48,9 @@ export const Questionnaire: React.FC<Props> = ({ trialId, startedAt, finishedRea
     }
   };
 
-  const q1Options: { value: QuestionnaireResponse['q1_type']; label: string }[] = [
-    { value: 'no', label: 'No' },
-    { value: 'yes', label: 'Yes' },
+  const q1Options: { value: boolean; label: string }[] = [
+    { value: false, label: 'No' },
+    { value: true, label: 'Yes' },
   ];
 
   return (
@@ -68,7 +65,7 @@ export const Questionnaire: React.FC<Props> = ({ trialId, startedAt, finishedRea
           <div className="answer-binary">
             {q1Options.map((opt) => (
               <button
-                key={opt.value}
+                key={String(opt.value)}
                 type="button"
                 onClick={() => setQ1(opt.value)}
                 className={`answer-binary-btn ${q1 === opt.value ? 'answer-binary-btn-selected' : ''}`}
@@ -116,7 +113,7 @@ export const Questionnaire: React.FC<Props> = ({ trialId, startedAt, finishedRea
         <div className="pt-4 flex justify-end">
           <button
             type="submit"
-            disabled={submitting || !q1 || q4 === null}
+            disabled={submitting || q1 === null || q4 === null}
             className="px-8 py-2 bg-gray-900 hover:bg-black text-white text-sm font-bold rounded-full shadow-lg disabled:opacity-50 disabled:cursor-not-allowed transition-all transform hover:scale-[1.02] active:scale-[0.98]"
           >
             {submitting ? 'Submitting...' : 'Submit & Next Trial'}
