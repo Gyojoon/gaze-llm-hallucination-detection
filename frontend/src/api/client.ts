@@ -1,7 +1,9 @@
 import axios from 'axios';
 
 const api = axios.create({
-    baseURL: '/api',
+    baseURL: import.meta.env.VITE_API_BASE_URL
+        ? `${import.meta.env.VITE_API_BASE_URL}/api`
+        : '/api',
     headers: {
         'Content-Type': 'application/json',
     },
@@ -31,14 +33,14 @@ export const generateText = async (prompt?: string) => {
 };
 
 export const verifySpan = async (
-    spanText: string, 
-    context: string, 
+    spanText: string,
+    context: string,
     spanId?: string,
     triggeredBy: string = 'manual',
     dwellTimeMs?: number
 ) => {
-    const response = await api.post<VerifySpanResponse>('/verify_span', { 
-        spanText, 
+    const response = await api.post<VerifySpanResponse>('/verify_span', {
+        spanText,
         context,
         spanId,
         triggeredBy,
