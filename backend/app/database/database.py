@@ -1,4 +1,5 @@
 from sqlalchemy import create_engine
+from sqlalchemy import inspect
 from sqlalchemy.orm import sessionmaker, Session as SQLSession
 from contextlib import contextmanager
 from pathlib import Path
@@ -41,6 +42,22 @@ class Database:
             pool_pre_ping=True,
             echo=True  # Set to True for SQL debugging
         )
+
+        # Safety net for deployments where Alembic migrations haven't been applied.
+        # We rely on the gaze_events table for bridge ingestion; if it's missing,
+        # create it so the experiment can still run.
+        try:
+            inspector = inspect(self.engine)
+            if not inspector.has_table("gaze_events"):
+                from app.database.models import GazeEvent
+
+                logger.warning(
+                    "Database is missing required table 'gaze_events'. "
+                    "Creating it automatically (check your Alembic migrations/deploy step)."
+                )
+                GazeEvent.__table__.create(self.engine, checkfirst=True)
+        except Exception:
+            logger.error("Failed while ensuring gaze_events table exists", exc_info=True)
         
         # Create session factory
         self.SessionLocal = sessionmaker(
