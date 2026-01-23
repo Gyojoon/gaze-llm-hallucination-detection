@@ -8,6 +8,10 @@ This script adds the new tables for storing:
 
 Usage:
     python scripts/migrate_add_preprocessing_tables.py
+
+Safety:
+    This script creates tables directly (DDL). To avoid accidentally recreating
+    deprecated tables in a live/remote database, it requires an explicit opt-in.
 """
 
 import sys
@@ -19,6 +23,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 from app.database.database import database
 from app.database.models import Fixation, Saccade, TrialQualityMetrics, Base
 import logging
+import os
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -27,6 +32,12 @@ logger = logging.getLogger(__name__)
 def migrate():
     """Add preprocessing tables to the database."""
     logger.info("Starting database migration for preprocessing tables...")
+
+    if os.getenv("ALLOW_PREPROCESSING_TABLE_CREATE", "").lower() not in {"1", "true", "yes"}:
+        raise RuntimeError(
+            "Refusing to create preprocessing tables. Set ALLOW_PREPROCESSING_TABLE_CREATE=1 "
+            "if you really intend to (e.g., for local dev/testing)."
+        )
     
     try:
         # Initialize database connection
