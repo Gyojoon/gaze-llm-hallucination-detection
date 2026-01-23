@@ -15,13 +15,13 @@ export function ConnectionStatus({ showGazeDot, onToggleGaze }: Props) {
   const [status, setStatus] = useState<ConnectionStatus>({
     backend: 'checking',
     eyeTracker: 'checking',
-    backendUrl: import.meta.env.VITE_BACKEND_URL || 'http://localhost:8002'
+    backendUrl: import.meta.env.VITE_API_BASE_URL || 'http://localhost:8002'
   });
   const [isExpanded, setIsExpanded] = useState(false);
 
   useEffect(() => {
     const checkConnection = async () => {
-      const baseUrl = import.meta.env.VITE_BACKEND_URL || 'http://localhost:8002';
+      const baseUrl = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8002';
 
       // Check backend health
       try {

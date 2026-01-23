@@ -1,5 +1,5 @@
 import { debug } from '../lib/logger';
-const BASE_URL = import.meta.env.VITE_BACKEND_URL ?? 'http://localhost:8002';
+const BASE_URL = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8002';
 
 debug('[session.ts] BASE_URL configured as:', BASE_URL);
 
