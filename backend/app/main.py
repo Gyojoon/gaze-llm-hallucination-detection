@@ -24,6 +24,7 @@ sys.path.append(str(vendor_path))
 from app.api import endpoints
 from app.services.tobii_service import tobii_service
 from app.database.database import database, consent_database
+from app.database.service import db_service
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -118,14 +119,71 @@ async def ingest_gaze_endpoint(websocket: WebSocket):
     """Endpoint for local bridge to push gaze data to cloud."""
     await websocket.accept()
     logger.info("Gaze Ingest client connected")
+
+    # Batch inserts to reduce DB overhead (important for Postgres/Supabase)
+    batch_by_session: dict[int, list[dict]] = {}
+    batch_size = 200
+    flush_interval_s = 1.0
+    last_flush = time.monotonic()
+
+    def flush_batches():
+        nonlocal batch_by_session, last_flush
+        if not batch_by_session:
+            return
+        try:
+            db = database.get_session()
+            try:
+                for session_id, events in list(batch_by_session.items()):
+                    if not events:
+                        continue
+                    db_service.save_gaze_events_bulk(db, session_id, events)
+                batch_by_session = {}
+            finally:
+                db.close()
+        except Exception:
+            logger.error("Failed to persist ingested gaze batch", exc_info=True)
+        finally:
+            last_flush = time.monotonic()
+
     try:
         while True:
             data = await websocket.receive_json()
-            await tobii_service.process_external_gaze(data)
+
+            processed = tobii_service.process_external_gaze(data)
+            if not processed:
+                continue
+
+            session_id = processed.get("session_id")
+            if not isinstance(session_id, int):
+                # No active session yet; still allow streaming via /ws/gaze.
+                continue
+
+            event = {
+                "timestamp": float(processed.get("timestamp")),
+                "x": float(processed.get("x")),
+                "y": float(processed.get("y")),
+                "left_validity": processed.get("left_validity"),
+                "right_validity": processed.get("right_validity"),
+                "raw_data": processed.get("raw_data"),
+                "span_id": processed.get("span_id"),
+                "span_text": processed.get("span_text"),
+            }
+            bucket = batch_by_session.setdefault(session_id, [])
+            bucket.append(event)
+
+            now = time.monotonic()
+            if len(bucket) >= batch_size or (now - last_flush) >= flush_interval_s:
+                flush_batches()
     except WebSocketDisconnect:
         logger.info("Gaze Ingest client disconnected")
     except Exception as e:
         logger.error(f"Gaze Ingest error: {e}")
+    finally:
+        # Try to flush remaining events when the bridge disconnects
+        try:
+            flush_batches()
+        except Exception:
+            pass
 
 if __name__ == "__main__":
     uvicorn.run("app.main:app", host="0.0.0.0", port=8002, reload=True)

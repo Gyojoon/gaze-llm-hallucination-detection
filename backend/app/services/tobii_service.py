@@ -36,6 +36,7 @@ class TobiiService:
         self._queues: set[asyncio.Queue] = set()
         self._loop: Optional[asyncio.AbstractEventLoop] = None
         self._lock = asyncio.Lock()
+        self._subscribed_to_device = False
 
     def set_session(self, session_id: Optional[int]):
         """Set the currently active session id.
@@ -182,25 +183,35 @@ class TobiiService:
                 pass
 
     async def process_external_gaze(self, gaze_data: Dict[str, Any]):
-        """Inject externally received gaze data (e.g. from local bridge)."""
+        """Inject externally received gaze data (e.g. from local bridge).
+
+        Returns the processed event dict (or None) so callers can persist it.
+        """
         if "x" in gaze_data and "y" in gaze_data:
-            data = gaze_data
+            data = dict(gaze_data)
+            # Ensure a session_id is attached if the sender didn't provide one.
+            if data.get("session_id") is None:
+                data["session_id"] = self.current_session_id
         else:
             data = self._process_gaze_data(gaze_data)
 
-        if data:
-            # Stream to WebSocket clients
-            # Since this function is now async, we can simply await putting into the queue
-            # if we are running in the same loop context.
-            try:
-                for q in list(self._queues):
-                    q.put_nowait(data)
-            except Exception:
-                pass
+        if not data:
+            return None
 
-    async def gaze_stream(self) -> AsyncGenerator[Dict[str, Any], None]:
-        """Yields gaze data stream."""
-        queue = asyncio.Queue()
+        # Stream to WebSocket clients
+        if not self._loop:
+            try:
+                self._loop = asyncio.get_running_loop()
+            except RuntimeError:
+                return data
+
+        try:
+            for q in list(self._queues):
+                self._loop.call_soon_threadsafe(q.put_nowait, data)
+        except Exception:
+            pass
+
+        return data
         
         async with self._lock:
             self._queues.add(queue)
@@ -208,13 +219,20 @@ class TobiiService:
             if len(self._queues) == 1:
                 self.is_tracking = True
                 self._loop = asyncio.get_running_loop()
-                try:
-                    self.eye_tracker.subscribe_to(tr.EYETRACKER_GAZE_DATA, self.gaze_data_callback, as_dictionary=True)
-                    logger.info("Subscribed to gaze data.")
-                except Exception as e:
-                    logger.error(f"Error subscribing to gaze data: {e}")
-                    self._queues.remove(queue)
-                    return
+                # In cloud deployments there is no local Tobii device.
+                # Still allow streaming of externally ingested gaze.
+                if tr is not None and self.eye_tracker is not None:
+                    try:
+                        self.eye_tracker.subscribe_to(tr.EYETRACKER_GAZE_DATA, self.gaze_data_callback, as_dictionary=True)
+                        self._subscribed_to_device = True
+                        logger.info("Subscribed to local Tobii gaze data.")
+                    except Exception as e:
+                        logger.error(f"Error subscribing to local Tobii gaze data: {e}")
+                        self._queues.remove(queue)
+                        return
+                else:
+                    self._subscribed_to_device = False
+                    logger.info("No local Tobii device available; waiting for externally ingested gaze.")
 
         try:
             while True:
@@ -229,11 +247,13 @@ class TobiiService:
                 # If no more subscribers, stop tracking
                 if len(self._queues) == 0:
                     self.is_tracking = False
-                    try:
-                        self.eye_tracker.unsubscribe_from(tr.EYETRACKER_GAZE_DATA, self.gaze_data_callback)
-                        logger.info("Unsubscribed from gaze data.")
-                    except Exception as e:
-                        logger.error(f"Error unsubscribing: {e}")
+                    if self._subscribed_to_device and tr is not None and self.eye_tracker is not None:
+                        try:
+                            self.eye_tracker.unsubscribe_from(tr.EYETRACKER_GAZE_DATA, self.gaze_data_callback)
+                            logger.info("Unsubscribed from local Tobii gaze data.")
+                        except Exception as e:
+                            logger.error(f"Error unsubscribing: {e}")
+                    self._subscribed_to_device = False
                     self._loop = None
 
 tobii_service = TobiiService()
