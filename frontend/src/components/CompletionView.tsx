@@ -5,36 +5,7 @@ interface Props {
 }
 
 export const CompletionView: React.FC<Props> = ({ participantId }) => {
-    const buildPostQuestionnaireUrl = () => {
-        const baseUrl = (import.meta.env.VITE_POST_QUESTIONNAIRE_URL as string | undefined)
-            ?? 'https://docs.google.com/forms';
-
-        // Option A: URL template contains {participantId}
-        if (baseUrl.includes('{participantId}')) {
-            return baseUrl.replace('{participantId}', encodeURIComponent(participantId));
-        }
-
-        // Option B: specify the Google Forms entry id (numeric part of entry.<id>)
-        // Example: VITE_POST_QUESTIONNAIRE_PARTICIPANT_ENTRY=1234567890
-        const entryId = (import.meta.env.VITE_POST_QUESTIONNAIRE_PARTICIPANT_ENTRY as string | undefined);
-        if (!entryId) return baseUrl;
-
-        try {
-            const url = new URL(baseUrl);
-            // Preserve existing params; add the participant prefill
-            url.searchParams.set(`entry.${entryId}`, participantId);
-            // Optional hint used by Google Forms prefill pages
-            if (!url.searchParams.get('usp')) {
-                url.searchParams.set('usp', 'pp_url');
-            }
-            return url.toString();
-        } catch {
-            // If URL parsing fails (shouldn't for normal Google Form URLs), fall back.
-            return baseUrl;
-        }
-    };
-
-    const postQuestionnaireUrl = buildPostQuestionnaireUrl();
+    const postQuestionnaireUrl = 'https://docs.google.com/forms/d/e/1FAIpQLSdvVeGkvAx3pQNs8Bgs0ejEnmMX9eDTkFiVQlp0vZmoi5Seig/viewform?usp=header';
 
     const handleCopy = () => {
         navigator.clipboard.writeText(participantId);
