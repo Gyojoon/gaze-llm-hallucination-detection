@@ -3,6 +3,7 @@ import asyncio
 import logging
 import json
 import math
+import os
 from typing import AsyncGenerator, Dict, Any, Optional
 
 logger = logging.getLogger(__name__)
@@ -37,6 +38,10 @@ class TobiiService:
         self._loop: Optional[asyncio.AbstractEventLoop] = None
         self._lock = asyncio.Lock()
         self._subscribed_to_device = False
+        # When running against a cloud backend, Tobii hardware is not attached to the server.
+        # In that setup a local bridge streams Tobii SDK gaze events into /ws/ingest_gaze.
+        # Track last-seen time to report connection status based on external streaming.
+        self._last_external_gaze_received_at_monotonic: Optional[float] = None
 
     def set_session(self, session_id: Optional[int]):
         """Set the currently active session id.
@@ -75,11 +80,24 @@ class TobiiService:
 
     def get_connection_status(self) -> dict:
         """Returns the current connection status of the eye tracker."""
+        # Prefer externally ingested gaze (bridge) if it is actively streaming.
+        # This is the expected setup for deployed/cloud backends.
+        # Default chosen to tolerate brief network hiccups
+        stream_timeout_s = float(os.getenv("EYE_TRACKER_STREAM_TIMEOUT_S") or os.getenv("EYE_TRACKER_STREAM_TIMEOUT_SEC") or "5")
+        if self._last_external_gaze_received_at_monotonic is not None:
+            age_s = time.monotonic() - self._last_external_gaze_received_at_monotonic
+            if age_s <= stream_timeout_s:
+                return {
+                    "isConnected": True,
+                    "deviceInfo": f"External bridge streaming (last seen {age_s:.1f}s ago)",
+                    "error": None,
+                }
+
         if tr is None:
             return {
                 "isConnected": False,
                 "deviceInfo": None,
-                "error": "Tobii SDK not installed"
+                "error": "No external gaze stream detected (start the gaze bridge); Tobii SDK not installed on server",
             }
         
         eye_tracker = self._find_eye_tracker()
@@ -187,6 +205,9 @@ class TobiiService:
 
         Returns the processed event dict (or None) so callers can persist it.
         """
+        # Mark the external stream as alive as soon as we receive a message.
+        self._last_external_gaze_received_at_monotonic = time.monotonic()
+
         if "x" in gaze_data and "y" in gaze_data:
             data = dict(gaze_data)
             # Ensure a session_id is attached if the sender didn't provide one.
