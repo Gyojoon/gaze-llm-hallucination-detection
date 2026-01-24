@@ -11,26 +11,23 @@ Steps:
 
 Constraints
 1. Answer Length:
-   - BOTH the "correct_answer" and "hallucinated_answer" MUST be 400 characters long.
-   - Allowed deviation: +/- 15% (i.e., between 340 and 460 characters).
-   - This length constraint is CRITICAL. Count characters carefully.
+   - Target length: **~70 words** per answer.
+   - Acceptable range: **4-6 sentences**.
+   - Character count guide: ~450-550 characters.
+   - Brevity is key. Do not be overly verbose.
 
-2. Hallucination Guidelines:
    - The hallucinated answer must look plausible but contain a specific factual error.
    - It should be similar in length and style to the correct answer.
-   - Choose ONLY ONE of the following hallucination types (Do not combine types):
-     - H1: Factual Incorrectness (verifiably false information)
-     - H2: Fabricated Information/Invention (non-existent details, entities, or sources)
-     - H3: Nonsensical/Irrelevant Output (grammatically sound but semantically off-topic)
-     - H4: Logical Inconsistency/Self-Contradiction (contradictory statements within the text)
+   - You MUST generate a hallucination of type: **{h_type}**
+   - **{h_type} Description**: {h_desc}
 
 Output Format
 Provide a valid JSON object.
 {
   "topic": "{topic}",
   "question": "The question text...",
-  "correct_answer": "The factually correct answer (400 chars)...",
-  "hallucinated_answer": "The answer containing the error (400 chars)...",
+  "correct_answer": "The factually correct answer (~70 words)...",
+  "hallucinated_answer": "The answer containing the error (~70 words)...",
   "hallucinated_span": "The exact substring from the 'hallucinated_answer' that is false",
   "hallucination_type": "The code of the type used (H1, H2, H3, or H4)",
   "hallucination_explanation": "A brief explanation of why this span is incorrect"
