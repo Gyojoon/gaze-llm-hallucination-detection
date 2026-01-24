@@ -3,120 +3,159 @@ import { fileURLToPath } from "url";
 import path from "path";
 import dotenv from "dotenv";
 import fs from "fs/promises";
-import { HALLUCINATION_PROMPT_TEMPLATE } from "./prompt.js";
-import { SAMPLE_TEXT } from "./sample_data.js";
+import { SINGLE_TOPIC_QA_PROMPT_TEMPLATE } from "./prompt.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 dotenv.config({ path: path.join(__dirname, ".env") });
 
 const ai = new GoogleGenAI({
-    // Ensure GOOGLE_GENAI_API_KEY is set in your environment variables
-    apiKey: process.env.GOOGLE_GENAI_API_KEY,
+    apiKey: process.env.GEMINI_API_KEY,
 });
 
+const CONFIG = {
+    model: "gemini-3-flash",
+    temperature: 0,
+    targetLength: 400,
+    lengthDeviation: 0.15
+};
+
+const TOPICS = [
+    "The Rules of Soccer",
+    "History of Rock and Roll",
+    "How Chocolate is Made",
+    "The Moon Landing",
+    "Types of Coffee Drinks",
+    "The Olympic Games",
+    "Marvel Cinematic Universe",
+    "Common Dog Breeds",
+    "Social Media Platforms",
+    "The Beatles",
+    "Baking Bread",
+    "Climate Change Basics",
+    "Smartphone Evolution",
+    "Tourism in Paris",
+    "Yoga and Benefits",
+    "The Harry Potter Series",
+    "Recycling Fundamentals",
+    "Video Game History"
+];
+
 /**
- * Generates controlled hallucinations for a given source text.
+ * Generates data for a single topic.
  */
-export async function generateHallucinations({ sourceText, temperature, model, targetWordCount = 100 }) {
-    try {
-        const sourceParagraphs = sourceText.split(/\n\s*\n/).filter(p => p.trim().length > 0);
-        const numParagraphs = sourceParagraphs.length;
+async function generateDataForTopic(topic) {
+    const fullPrompt = SINGLE_TOPIC_QA_PROMPT_TEMPLATE.replace(/{topic}/g, topic);
 
-        const fullPrompt = HALLUCINATION_PROMPT_TEMPLATE
-            .replace(/{numParagraphs}/g, numParagraphs)
-            .replace(/{targetWordCount}/g, targetWordCount)
-            .replace("{temperatureSetting}", getTemperatureDescription(temperature))
-            .replace("{sourceText}", sourceText);
+    let attempts = 0;
+    const MAX_ATTEMPTS = 3;
 
-        log(`Generating with ${model} for ${numParagraphs} paragraphs. Target: ${targetWordCount} words...`);
+    while (attempts < MAX_ATTEMPTS) {
+        attempts++;
+        try {
+            const response = await ai.models.generateContent({
+                model: CONFIG.model,
+                contents: fullPrompt,
+                config: { temperature: CONFIG.temperature },
+            });
 
-        const response = await ai.models.generateContent({
-            model,
-            contents: fullPrompt,
-            config: { temperature },
-        });
+            const text = response.candidates?.[0]?.content?.parts?.[0]?.text;
+            if (!text) throw new Error("Empty response");
 
-        const responseText = extractResponseText(response);
-        if (!responseText) throw new Error("No text found in response");
+            const cleaned = text.replace(/```json/g, "").replace(/```/g, "").trim();
+            const json = JSON.parse(cleaned);
 
-        const parsedResults = parseHallucinationOutput(responseText, sourceParagraphs);
-        validateHallucinations(parsedResults, targetWordCount);
+            // Basic validation
+            if (json.question && json.correct_answer && json.hallucinated_answer && json.hallucinated_span && json.hallucination_type) {
+                if (isLengthValid(json.correct_answer) && isLengthValid(json.hallucinated_answer)) {
+                    return json;
+                } else {
+                    console.warn(`Length check failed (Correct: ${json.correct_answer.length}, Hallu: ${json.hallucinated_answer.length}). Retrying...`);
+                }
+            }
+        } catch (e) {
+            let waitTime = 2000;
+            const message = e.message || "";
 
-        const outputData = {
-            metadata: { model, temperature, targetWordCount, timestamp: new Date().toISOString(), numParagraphs },
-            results: parsedResults
-        };
+            // Check for rate limit 429
+            if (message.includes("429") || message.includes("RESOURCE_EXHAUSTED")) {
+                console.warn(`Rate limit hit on topic "${topic}".`);
+                const match = message.match(/retry in (\d+(\.\d+)?)s/);
+                if (match) {
+                    const seconds = parseFloat(match[1]);
+                    waitTime = Math.ceil(seconds * 1000) + 2000; // Wait requested time + 2s buffer
+                    console.warn(`Waiting ${waitTime}ms before retrying...`);
+                } else {
+                    waitTime = 60000; // Default to 60s if we can't parse it
+                    console.warn(`Waiting 60s (default) before retrying...`);
+                }
+            } else {
+                console.error(`Error generating for topic "${topic}" (Attempt ${attempts}):`, message.slice(0, 100) + "...");
+            }
 
-        await saveResult(outputData);
-        return outputData;
-
-    } catch (error) {
-        console.error("Error generating hallucinations:", error);
+            await new Promise(r => setTimeout(r, waitTime));
+        }
     }
+    return null;
 }
 
-function getTemperatureDescription(temp) {
-    return temp === 0 ? "Temperature = 0: Deterministic generation"
-        : "Standard temperature (default): Normal generation";
-}
+export async function generateAllQAPairs() {
+    console.log("Starting generation with configuration:");
+    console.log(JSON.stringify(CONFIG, null, 2));
 
-function extractResponseText(response) {
-    return response.candidates?.[0]?.content?.parts?.[0]?.text;
-}
+    const results = [];
+    console.log(`\nGenerating for ${TOPICS.length} topics...`);
 
-function parseHallucinationOutput(responseText, sourceParagraphs) {
-    return responseText.split(/PARAGRAPH \d+:/i).slice(1)
-        .map((chunk, index) => {
-            if (index >= sourceParagraphs.length) return null;
+    for (const [index, topic] of TOPICS.entries()) {
+        process.stdout.write(`Processing [${index + 1}/${TOPICS.length}]: ${topic}... `);
+        const data = await generateDataForTopic(topic);
 
-            const typeMatch = chunk.match(/HALLUCINATION TYPE:\s*(H[1-4])/i);
-            const content = chunk.replace(/HALLUCINATION TYPE:.*(\r?\n)?/i, "").trim();
+        if (data) {
+            console.log("Done.");
+            results.push(data);
+        } else {
+            console.log("Failed.");
+        }
 
-            return {
-                paragraphId: index + 1,
-                originalText: sourceParagraphs[index],
-                hallucinatedText: content,
-                hallucinationType: typeMatch ? typeMatch[1].toUpperCase() : "UNKNOWN"
-            };
-        }).filter(Boolean);
-}
+        // Rate limiting - conservative to avoid 429
+        await new Promise(r => setTimeout(r, 10000));
+    }
 
-function validateHallucinations(results, targetWordCount) {
-    log(`\n--- Validating Constraints (Target: ${targetWordCount} words ± 10%) ---`);
-    results.forEach(({ paragraphId, hallucinationType, originalText, hallucinatedText }) => {
-        const originalWords = countWords(originalText);
-        const hallucinatedWords = countWords(hallucinatedText);
-        const [min, max] = [targetWordCount * 0.9, targetWordCount * 1.1];
-        const isValid = hallucinatedWords >= min && hallucinatedWords <= max;
-
-        log(`P${paragraphId} [${hallucinationType}]: ${originalWords} (orig) -> ${hallucinatedWords} words. ${isValid ? "PASS" : "FAIL"} (${Math.round(min)}-${Math.round(max)})`);
-    });
-    log("------------------------------\n");
-}
-
-function countWords(text) {
-    return text.trim().split(/\s+/).length;
+    if (results.length > 0) {
+        const outputData = {
+            metadata: {
+                timestamp: new Date().toISOString(),
+                total_topics: TOPICS.length,
+                successful_generations: results.length,
+                config: CONFIG
+            },
+            data: results
+        };
+        await saveResult(outputData);
+    } else {
+        console.error("No data generated.");
+    }
 }
 
 async function saveResult(data) {
     const timestamp = data.metadata.timestamp.replace(/[:.]/g, "-");
     const outputDir = path.join(__dirname, 'output');
-    const filePath = path.join(outputDir, `hallucinations_${timestamp}.json`);
+    const filePath = path.join(outputDir, `qa_pairs_${data.data.length}topics_${timestamp}.json`);
 
     await fs.mkdir(outputDir, { recursive: true });
     await fs.writeFile(filePath, JSON.stringify(data, null, 2));
-    log(`Saved: ${filePath}`);
+    console.log(`\nSuccessfully saved ${data.data.length} items to: ${filePath}`);
 }
 
-function log(message) {
-    process.stdout.write(message + '\n');
+
+function isLengthValid(text) {
+    if (!text) return false;
+    const len = text.length;
+    const min = CONFIG.targetLength * (1 - CONFIG.lengthDeviation);
+    const max = CONFIG.targetLength * (1 + CONFIG.lengthDeviation);
+    return len >= min && len <= max;
 }
 
+// CLI Entry Point
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-    generateHallucinations({
-        sourceText: SAMPLE_TEXT,
-        temperature: 0.7,
-        model: "gemini-2.5-flash",
-        targetWordCount: 100,
-    });
+    generateAllQAPairs();
 }
