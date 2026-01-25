@@ -97,7 +97,12 @@ class UpdateUserFeedbackRequest(BaseModel):
 class QuestionnaireSubmitRequest(BaseModel):
     session_id: int
     trial_id: str
-    q1_hallucinated: bool
+    # Q1 is intentionally NOT asked for Block 1 (first half of trials) to reduce study-awareness effects.
+    # When not asked, q1_hallucinated should be null and q1_hallucinated_asked=false.
+    q1_hallucinated: Optional[bool] = None
+    q1_hallucinated_asked: bool = True
+    # 1 = first block (Q1 not asked), 2 = second block (Q1 asked)
+    trial_block: Optional[int] = None
     q2_mental_demand: int  # 0..20
     started_at_ms: Optional[float] = None
     finished_reading_at_ms: Optional[float] = None

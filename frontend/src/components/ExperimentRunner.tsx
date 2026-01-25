@@ -45,6 +45,25 @@ export const ExperimentRunner: React.FC<Props> = ({ sessionId, trials, onComplet
   // Keep gaze tracking active through the in-trial questionnaire.
   const isGazeTrackingActive = Boolean(typing.startedAt);
 
+  // Block split: first 12 trials -> no questionnaire; last 12 -> show questionnaire.
+  // If the trial count differs (e.g., dev subsets), fall back to a half split.
+  const splitIndex = trials.length >= 24 ? 12 : Math.floor(trials.length / 2);
+  const includeQuestionnaire = index >= splitIndex;
+  const trialBlock: 1 | 2 = index < splitIndex ? 1 : 2;
+
+  const advanceToNextTrial = () => {
+    if (index < trials.length - 1) {
+      setChatHistory([]);
+      setIsThinking(false);
+      setWaitingForResponse(false);
+      setShowQuestionnaire(false);
+      setFinishedReadingAtMs(null);
+      setIndex(i => i + 1);
+    } else {
+      onComplete();
+    }
+  };
+
   const handleQuestionClick = () => {
     if (waitingForResponse || isThinking || showQuestionnaire || !current) return;
 
@@ -62,8 +81,14 @@ export const ExperimentRunner: React.FC<Props> = ({ sessionId, trials, onComplet
 
     setFinishedReadingAtMs(Date.now());
 
-    // We no longer submit a separate "reading period" payload.
-    // The gaze buffer is kept intact and submitted together with questionnaire answers.
+    if (!includeQuestionnaire) {
+      // Block 1: no questionnaire. Clear gaze buffer and advance immediately.
+      getAndClearGazeBuffer();
+      advanceToNextTrial();
+      return;
+    }
+
+    // Block 2: show questionnaire; gaze buffer is submitted alongside it.
     setShowQuestionnaire(true);
   };
 
@@ -91,16 +116,7 @@ export const ExperimentRunner: React.FC<Props> = ({ sessionId, trials, onComplet
       }
     }
 
-    if (index < trials.length - 1) {
-      setChatHistory([]);
-      setIsThinking(false);
-      setWaitingForResponse(false);
-      setShowQuestionnaire(false);
-      setFinishedReadingAtMs(null);
-      setIndex(i => i + 1);
-    } else {
-      onComplete();
-    }
+    advanceToNextTrial();
   };
 
 
@@ -108,6 +124,8 @@ export const ExperimentRunner: React.FC<Props> = ({ sessionId, trials, onComplet
   if (!current) {
     return <div className="p-8 text-center">Loading experiment...</div>;
   }
+
+  const includeHallucinationQuestion = true;
 
   return (
     <div className="h-screen flex flex-col max-w-4xl mx-auto px-4 py-2 overflow-hidden">
@@ -230,7 +248,7 @@ export const ExperimentRunner: React.FC<Props> = ({ sessionId, trials, onComplet
                         onClick={handleDoneReading}
                         className="px-6 py-2 bg-green-600 text-white rounded-full font-bold hover:bg-green-700 shadow-md transition-all transform hover:scale-105 flex items-center gap-2"
                       >
-                        <span>Rate Response</span>
+                        <span>{includeQuestionnaire ? 'Rate Response' : 'Next Trial'}</span>
                         <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
                         </svg>
@@ -244,12 +262,14 @@ export const ExperimentRunner: React.FC<Props> = ({ sessionId, trials, onComplet
         </div>
 
         {/* Inline Questionnaire */}
-        {showQuestionnaire && (
+        {showQuestionnaire && includeQuestionnaire && (
           <div className="mt-4 pt-4 border-t border-gray-200 shrink-0 animate-in fade-in slide-in-from-bottom-8 duration-500 max-h-[50vh] overflow-y-auto">
             <Questionnaire
               trialId={current.id}
               startedAt={typing.startedAt ?? 0}
               finishedReadingAt={finishedReadingAtForQuestionnaire}
+              includeHallucinationQuestion={includeHallucinationQuestion}
+              trialBlock={trialBlock}
               onSubmit={handleSubmitQuestionnaire}
             />
           </div>

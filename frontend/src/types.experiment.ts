@@ -16,7 +16,9 @@ export interface TrialItem extends TrialItemId {
 export interface QuestionnaireResponse {
   trialId: string;
   // Q1: Does this answer contain made-up information?
-  q1_hallucinated: boolean;
+  q1_hallucinated: boolean | null;
+  q1_hallucinated_asked: boolean;
+  trial_block: 1 | 2;
   // Q2: Mental Demand (0-20)
   q2_mental_demand: number;
 
