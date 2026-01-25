@@ -83,31 +83,41 @@ export const getTrialsForParticipant = (participantId: string, selectedQuestionI
     // New design requirement:
     // - First 12 trials: participants are NOT prompted about hallucinations.
     // - Last 12 trials: participants ARE prompted about hallucinations.
-    // To reduce confounds, we enforce condition balance per block (6 hallucinated + 6 non-hallucinated)
-    // and keep the ordering deterministic per participant.
-    const nh = trials.filter(t => t.condition === 'non_hallucinated');
-    const h = trials.filter(t => t.condition === 'hallucinated');
-    const canBalanceIntoTwoBlocks =
-        trials.length % 2 === 0 && nh.length === h.length && nh.length % 2 === 0 && nh.length >= 2;
+    // - To reduce confounds, we enforce condition balance per block (6 hallucinated + 6 non-hallucinated).
+    // - Ensure the same question does not appear twice in the same batch.
 
-    if (canBalanceIntoTwoBlocks) {
-        const perBlockPerCondition = nh.length / 2;
+    // Get unique question IDs to split them into two groups
+    const uniqueQuestionIds = Array.from(new Set(trials.map(t => t.questionId))).sort((a, b) => a - b);
+    const canBalanceQuestions = uniqueQuestionIds.length % 2 === 0 && uniqueQuestionIds.length >= 2;
+
+    if (canBalanceQuestions) {
+        // Shuffle questions deterministically
+        const shuffledQuestions = seededShuffle(uniqueQuestionIds, hashParticipantId(`${participantId}:questions`, 1_000_000_000));
+
+        const mid = shuffledQuestions.length / 2;
+        const groupAIds = new Set(shuffledQuestions.slice(0, mid));
+        const groupBIds = new Set(shuffledQuestions.slice(mid));
+
+        // Batch 1: Group A (NH) + Group B (H)
+        const batch1Nh = trials.filter(t => groupAIds.has(t.questionId) && t.condition === 'non_hallucinated');
+        const batch1H = trials.filter(t => groupBIds.has(t.questionId) && t.condition === 'hallucinated');
+
+        // Batch 2: Group B (NH) + Group A (H)
+        const batch2Nh = trials.filter(t => groupBIds.has(t.questionId) && t.condition === 'non_hallucinated');
+        const batch2H = trials.filter(t => groupAIds.has(t.questionId) && t.condition === 'hallucinated');
 
         // Shuffle within each condition deterministically.
-        const nhShuffled = seededShuffle(nh, hashParticipantId(`${participantId}:nh`, 1_000_000_000));
-        const hShuffled = seededShuffle(h, hashParticipantId(`${participantId}:h`, 1_000_000_000));
-
-        const batch1Nh = nhShuffled.slice(0, perBlockPerCondition);
-        const batch2Nh = nhShuffled.slice(perBlockPerCondition);
-        const batch1H = hShuffled.slice(0, perBlockPerCondition);
-        const batch2H = hShuffled.slice(perBlockPerCondition);
+        const b1NhShuffled = seededShuffle(batch1Nh, hashParticipantId(`${participantId}:b1nh`, 1_000_000_000));
+        const b1HShuffled = seededShuffle(batch1H, hashParticipantId(`${participantId}:b1h`, 1_000_000_000));
+        const b2NhShuffled = seededShuffle(batch2Nh, hashParticipantId(`${participantId}:b2nh`, 1_000_000_000));
+        const b2HShuffled = seededShuffle(batch2H, hashParticipantId(`${participantId}:b2h`, 1_000_000_000));
 
         // Alternate conditions within each block to avoid long streaks.
         const startWithHallucinated = hashParticipantId(`${participantId}:start`, 2) === 1;
-        const batch1 = interleaveTwo(batch1Nh, batch1H, startWithHallucinated);
-        const batch2 = interleaveTwo(batch2Nh, batch2H, !startWithHallucinated);
+        const batch1 = interleaveTwo(b1NhShuffled, b1HShuffled, startWithHallucinated);
+        const batch2 = interleaveTwo(b2NhShuffled, b2HShuffled, !startWithHallucinated);
 
-        // Apply Latin-square-like rotation *within each batch* (keeps the 12/12 split intact).
+        // Apply Latin-square-like rotation *within each batch*
         const rot1 = hashParticipantId(`${participantId}:b1`, batch1.length);
         const rot2 = hashParticipantId(`${participantId}:b2`, batch2.length);
         return [...rotateArray(batch1, rot1), ...rotateArray(batch2, rot2)];
