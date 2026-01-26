@@ -544,31 +544,57 @@ class PreprocessingService:
         Returns:
             UserGazeDataSchema with aggregated metrics
         """
-        # Get all trial gaze data for this session
+        # Aggregate metrics are derived from trial_gaze_data (valid trials only)
+        # and then materialized into user_gaze_data for convenient querying.
+        total_trials = self.db.query(models.TrialGazeData).filter(
+            models.TrialGazeData.session_id == session_id
+        ).count()
+
         trial_data = self.db.query(models.TrialGazeData).filter(
             models.TrialGazeData.session_id == session_id,
-            models.TrialGazeData.is_valid == True
+            models.TrialGazeData.is_valid.is_(True)
         ).all()
-        
+
+        valid_trials = len(trial_data)
+
+        # Create or update user gaze data record (always upsert a row)
+        user_gaze = self.db.query(models.UserGazeData).filter(
+            models.UserGazeData.session_id == session_id
+        ).first()
+
+        if not user_gaze:
+            user_gaze = models.UserGazeData(session_id=session_id)
+            self.db.add(user_gaze)
+
         if not trial_data:
-            # Return empty/default aggregate if no valid trials
+            # Persist an explicit "empty" aggregate so the table isn't empty
+            # even if preprocessing hasn't produced valid trials yet.
+            user_gaze.total_trials_completed = total_trials
+            user_gaze.valid_trials = 0
+            user_gaze.total_reading_time_ms = 0.0
+            user_gaze.total_fixation_count = 0
+            user_gaze.total_saccade_count = 0
+            user_gaze.mean_fixation_duration_ms = None
+            user_gaze.overall_fixation_time_ms = 0.0
+            user_gaze.overall_missing_percentage = 0.0
+            user_gaze.average_missing_percentage = None
+            user_gaze.aggregated_span_metrics = None
+            user_gaze.mean_saccade_velocity = None
+            user_gaze.mean_fixation_amplitude = None
+
+            self.db.commit()
+
             return schemas.UserGazeDataSchema(
                 session_id=session_id,
-                total_trials_completed=0,
+                total_trials_completed=total_trials,
                 valid_trials=0,
                 total_reading_time_ms=0.0,
                 total_fixation_count=0,
                 total_saccade_count=0,
                 overall_fixation_time_ms=0.0,
-                overall_missing_percentage=0.0
+                overall_missing_percentage=0.0,
             )
         
-        # Aggregate metrics
-        total_trials = self.db.query(models.TrialGazeData).filter(
-            models.TrialGazeData.session_id == session_id
-        ).count()
-        
-        valid_trials = len(trial_data)
         total_reading_time = sum(t.reading_duration_ms for t in trial_data)
         total_fixations = sum(t.fixation_count for t in trial_data)
         total_saccades = sum(t.saccade_count for t in trial_data)
@@ -589,15 +615,6 @@ class PreprocessingService:
         
         # Get saccade statistics for velocity/amplitude
         mean_velocity, mean_amplitude = self._compute_saccade_stats(session_id)
-        
-        # Create or update user gaze data record
-        user_gaze = self.db.query(models.UserGazeData).filter(
-            models.UserGazeData.session_id == session_id
-        ).first()
-        
-        if not user_gaze:
-            user_gaze = models.UserGazeData(session_id=session_id)
-            self.db.add(user_gaze)
         
         # Update aggregated values
         user_gaze.total_trials_completed = total_trials
