@@ -45,7 +45,7 @@ class PreprocessingService:
         self.db = db
         # Initialize with better defaults for noisy/jittery data
         self.preprocessor = GazePreprocessor(
-            velocity_threshold=100.0,  # Higher threshold handles jitter better
+            velocity_threshold=50.0,
             smoothing_window=5  # Smooth over 5 samples
         )
     
@@ -61,7 +61,7 @@ class PreprocessingService:
         session_id: str,
         gaze_points: List[schemas.RawGazePointSchema],
         trial_id: Optional[str] = None,
-        velocity_threshold: float = 100.0,  # Increased default for noisy data
+        velocity_threshold: float = 50.0,
         missing_threshold: float = 0.4,
         save_to_db: bool = True
     ) -> schemas.PreprocessGazeResponse:
@@ -320,7 +320,7 @@ class PreprocessingService:
         reading_start_time_ms: float,
         reading_end_time_ms: float,
         gaze_points: List[schemas.RawGazePointSchema],
-        velocity_threshold: float = 100.0,
+        velocity_threshold: float = 50.0,
         missing_threshold: float = 0.4
     ) -> schemas.DoneReadingResponse:
         """

@@ -607,7 +607,7 @@ def submit_questionnaire(
                         reading_start_time_ms=float(start_ms),
                         reading_end_time_ms=float(end_ms),
                         gaze_points=raw_points,
-                        velocity_threshold=100.0,
+                        velocity_threshold=50.0,
                         missing_threshold=0.4,
                     )
             except Exception as e:
@@ -833,7 +833,7 @@ def trial_complete(
             reading_start_time_ms=float(start_ms),
             reading_end_time_ms=float(end_ms),
             gaze_points=raw_points,
-            velocity_threshold=100.0,
+            velocity_threshold=50.0,
             missing_threshold=0.4,
         )
     except Exception as e:
