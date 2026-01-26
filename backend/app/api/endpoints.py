@@ -497,6 +497,8 @@ def submit_questionnaire(
             trial_id=request.trial_id,
             # New
             q1_hallucinated=request.q1_hallucinated,
+            q1_hallucinated_asked=request.q1_hallucinated_asked,
+            trial_block=request.trial_block,
             q2_mental_demand=request.q2_mental_demand,
             started_at_ms=request.started_at_ms,
             finished_reading_at_ms=request.finished_reading_at_ms,

@@ -333,7 +333,9 @@ class QuestionnaireResponse(Base):
 
     trial_id = Column(String(100), nullable=False, index=True)
     # Q1: Does this answer contain made-up information?
-    q1_hallucinated = Column(Boolean, nullable=False)
+    q1_hallucinated = Column(Boolean, nullable=True)
+    q1_hallucinated_asked = Column(Boolean, nullable=False, default=True)
+    trial_block = Column(Integer, nullable=True)
     # Q2: Mental demand (0-20)
     q2_mental_demand = Column(Integer, nullable=False)
 

@@ -166,7 +166,7 @@ export function ConnectionStatus({ showGazeDot, onToggleGaze }: Props) {
                     <p>• Check backend is running on port 8002</p>
                   )}
                   {status.eyeTracker === 'disconnected' && (
-                    <p>• Check Tobii device USB connection</p>
+                    <p>• Start the local bridge (scripts/gaze_bridge.py) and check Tobii USB connection</p>
                   )}
                 </div>
               </div>

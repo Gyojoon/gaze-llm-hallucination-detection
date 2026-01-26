@@ -51,7 +51,9 @@ def test_submit_questionnaire_accepts_empty_gaze_array():
     payload = {
         "session_id": session.id,
         "trial_id": "trial-1",
-        "q1_hallucinated": False,
+        "q1_hallucinated": None,
+        "q1_hallucinated_asked": False,
+        "trial_block": 1,
         "q2_mental_demand": 10,
         "started_at_ms": 1000,
         "finished_reading_at_ms": 1500,

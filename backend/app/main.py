@@ -3,11 +3,13 @@ import logging
 from pathlib import Path
 from dotenv import load_dotenv
 from contextlib import asynccontextmanager
+import time
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.exceptions import RequestValidationError
 import uvicorn
+from sqlalchemy.exc import ProgrammingError
 
 # Load environment variables
 load_dotenv()
@@ -126,9 +128,18 @@ async def ingest_gaze_endpoint(websocket: WebSocket):
     flush_interval_s = 1.0
     last_flush = time.monotonic()
 
+    # If persistence fails due to missing schema, keep streaming but stop trying to write.
+    persistence_enabled = True
+    persistence_disabled_logged = False
+
     def flush_batches():
-        nonlocal batch_by_session, last_flush
+        nonlocal batch_by_session, last_flush, persistence_enabled, persistence_disabled_logged
         if not batch_by_session:
+            return
+
+        if not persistence_enabled:
+            batch_by_session = {}
+            last_flush = time.monotonic()
             return
         try:
             db = database.get_session()
@@ -140,8 +151,29 @@ async def ingest_gaze_endpoint(websocket: WebSocket):
                 batch_by_session = {}
             finally:
                 db.close()
-        except Exception:
-            logger.error("Failed to persist ingested gaze batch", exc_info=True)
+        except Exception as e:
+            # Prevent infinite retries and runaway memory growth.
+            batch_by_session = {}
+
+            # If the table doesn't exist (common on fresh cloud DBs), disable persistence.
+            # Keep streaming so the UI still works.
+            message = str(e)
+            is_missing_gaze_table = (
+                isinstance(e, ProgrammingError)
+                or "relation \"gaze_events\" does not exist" in message
+                or "UndefinedTable" in message
+            )
+            if is_missing_gaze_table:
+                persistence_enabled = False
+                if not persistence_disabled_logged:
+                    persistence_disabled_logged = True
+                    logger.error(
+                        "Gaze persistence disabled: database table 'gaze_events' is missing. "
+                        "Run Alembic migrations (or redeploy) to enable gaze storage.",
+                        exc_info=True,
+                    )
+            else:
+                logger.error("Failed to persist ingested gaze batch", exc_info=True)
         finally:
             last_flush = time.monotonic()
 

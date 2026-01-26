@@ -13,6 +13,40 @@ function hashParticipantId(participantId: string, modulo: number): number {
     return Math.abs(hash) % modulo;
 }
 
+function mulberry32(seed: number): () => number {
+    let t = seed >>> 0;
+    return () => {
+        t += 0x6D2B79F5;
+        let x = t;
+        x = Math.imul(x ^ (x >>> 15), x | 1);
+        x ^= x + Math.imul(x ^ (x >>> 7), x | 61);
+        return ((x ^ (x >>> 14)) >>> 0) / 4294967296;
+    };
+}
+
+function seededShuffle<T>(array: T[], seed: number): T[] {
+    const rng = mulberry32(seed);
+    const out = [...array];
+    for (let i = out.length - 1; i > 0; i--) {
+        const j = Math.floor(rng() * (i + 1));
+        [out[i], out[j]] = [out[j], out[i]];
+    }
+    return out;
+}
+
+function interleaveTwo<T>(a: T[], b: T[], startWithB: boolean): T[] {
+    const n = Math.min(a.length, b.length);
+    const out: T[] = [];
+    for (let i = 0; i < n; i++) {
+        if (startWithB) {
+            out.push(b[i], a[i]);
+        } else {
+            out.push(a[i], b[i]);
+        }
+    }
+    return out;
+}
+
 /**
  * Rotate an array by the specified offset.
  * This is the core of Latin Square design - systematic rotation ensures
@@ -46,22 +80,54 @@ export const getTrialsForParticipant = (participantId: string, selectedQuestionI
         ? allTrials.filter(t => selectedQuestionIds.includes(t.questionId))
         : [...allTrials];
 
-    // Step 2: Create base order.
-    // NOTE: We SKIP interleaving here to preserve the strict "Block" order defined in trials.experiment.ts (NH->NH->H...).
-    // The previous `interleaveConditions` function would shuffle them into NH-H-NH-H, breaking the block design.
-    const baseOrder = [...trials];
+    // New design requirement:
+    // - First 12 trials: participants are NOT prompted about hallucinations.
+    // - Last 12 trials: participants ARE prompted about hallucinations.
+    // - To reduce confounds, we enforce condition balance per block (6 hallucinated + 6 non-hallucinated).
+    // - Ensure the same question does not appear twice in the same batch.
 
-    // Step 3: Determine rotation offset using Latin Square principle
-    // Each participant gets a different rotation (0 to N-1)
+    // Get unique question IDs to split them into two groups
+    const uniqueQuestionIds = Array.from(new Set(trials.map(t => t.questionId))).sort((a, b) => a - b);
+    const canBalanceQuestions = uniqueQuestionIds.length % 2 === 0 && uniqueQuestionIds.length >= 2;
+
+    if (canBalanceQuestions) {
+        // Shuffle questions deterministically
+        const shuffledQuestions = seededShuffle(uniqueQuestionIds, hashParticipantId(`${participantId}:questions`, 1_000_000_000));
+
+        const mid = shuffledQuestions.length / 2;
+        const groupAIds = new Set(shuffledQuestions.slice(0, mid));
+        const groupBIds = new Set(shuffledQuestions.slice(mid));
+
+        // Batch 1: Group A (NH) + Group B (H)
+        const batch1Nh = trials.filter(t => groupAIds.has(t.questionId) && t.condition === 'non_hallucinated');
+        const batch1H = trials.filter(t => groupBIds.has(t.questionId) && t.condition === 'hallucinated');
+
+        // Batch 2: Group B (NH) + Group A (H)
+        const batch2Nh = trials.filter(t => groupBIds.has(t.questionId) && t.condition === 'non_hallucinated');
+        const batch2H = trials.filter(t => groupAIds.has(t.questionId) && t.condition === 'hallucinated');
+
+        // Shuffle within each condition deterministically.
+        const b1NhShuffled = seededShuffle(batch1Nh, hashParticipantId(`${participantId}:b1nh`, 1_000_000_000));
+        const b1HShuffled = seededShuffle(batch1H, hashParticipantId(`${participantId}:b1h`, 1_000_000_000));
+        const b2NhShuffled = seededShuffle(batch2Nh, hashParticipantId(`${participantId}:b2nh`, 1_000_000_000));
+        const b2HShuffled = seededShuffle(batch2H, hashParticipantId(`${participantId}:b2h`, 1_000_000_000));
+
+        // Alternate conditions within each block to avoid long streaks.
+        const startWithHallucinated = hashParticipantId(`${participantId}:start`, 2) === 1;
+        const batch1 = interleaveTwo(b1NhShuffled, b1HShuffled, startWithHallucinated);
+        const batch2 = interleaveTwo(b2NhShuffled, b2HShuffled, !startWithHallucinated);
+
+        // Apply Latin-square-like rotation *within each batch*
+        const rot1 = hashParticipantId(`${participantId}:b1`, batch1.length);
+        const rot2 = hashParticipantId(`${participantId}:b2`, batch2.length);
+        return [...rotateArray(batch1, rot1), ...rotateArray(batch2, rot2)];
+    }
+
+    // Fallback: preserve previous Latin Square rotation over the full list.
+    const baseOrder = [...trials];
     const numTrials = baseOrder.length;
     const rotationOffset = hashParticipantId(participantId, numTrials);
-
-    // Step 4: Apply systematic rotation
-    // This ensures counterbalancing: across N participants (with offsets 0 to N-1),
-    // each trial appears in each position exactly once
-    const orderedTrials = rotateArray(baseOrder, rotationOffset);
-
-    return orderedTrials;
+    return rotateArray(baseOrder, rotationOffset);
 };
 
 /**

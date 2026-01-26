@@ -466,6 +466,11 @@ python scripts/migrate_add_preprocessing_tables.py
 ```
 Adds preprocessing tables (fixations, saccades, trial_gaze_data, trial_quality_metrics) if they don't exist.
 
+Note: This script creates tables directly. To avoid accidentally recreating tables you intentionally dropped, it now requires opting in:
+```bash
+ALLOW_PREPROCESSING_TABLE_CREATE=1 python scripts/migrate_add_preprocessing_tables.py
+```
+
 ### Backend Development
 ```bash
 # Run with auto-reload

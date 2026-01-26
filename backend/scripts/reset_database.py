@@ -11,6 +11,9 @@ backend_dir = Path(__file__).parent.parent
 sys.path.insert(0, str(backend_dir))
 
 from sqlalchemy import inspect
+from alembic import command
+from alembic.config import Config
+
 from app.database.database import database
 from app.database.models import Base
 from app.config.settings import DATABASE_URL
@@ -49,9 +52,17 @@ def reset_database():
     else:
         logger.info("No existing tables found")
     
-    # Create all tables with new schema
-    logger.info("Creating tables with updated schema...")
-    Base.metadata.create_all(bind=database.engine)
+    # Recreate schema via Alembic migrations.
+    # This prevents legacy/unused ORM tables from being recreated just because
+    # they still exist in SQLAlchemy metadata.
+    logger.info("Recreating schema via Alembic migrations (upgrade head)...")
+    alembic_ini = backend_dir / "alembic.ini"
+    if not alembic_ini.exists():
+        raise FileNotFoundError(f"Could not find alembic.ini at: {alembic_ini}")
+
+    alembic_cfg = Config(str(alembic_ini))
+    alembic_cfg.set_main_option("sqlalchemy.url", DATABASE_URL)
+    command.upgrade(alembic_cfg, "head")
     
     # Verify tables were created
     inspector = inspect(database.engine)

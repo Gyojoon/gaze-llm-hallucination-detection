@@ -3,6 +3,7 @@ import asyncio
 import logging
 import json
 import math
+import os
 from typing import AsyncGenerator, Dict, Any, Optional
 
 logger = logging.getLogger(__name__)
@@ -37,6 +38,10 @@ class TobiiService:
         self._loop: Optional[asyncio.AbstractEventLoop] = None
         self._lock = asyncio.Lock()
         self._subscribed_to_device = False
+        # When running against a cloud backend, Tobii hardware is not attached to the server.
+        # In that setup a local bridge streams Tobii SDK gaze events into /ws/ingest_gaze.
+        # Track last-seen time to report connection status based on external streaming.
+        self._last_external_gaze_received_at_monotonic: Optional[float] = None
 
     def set_session(self, session_id: Optional[int]):
         """Set the currently active session id.
@@ -75,11 +80,24 @@ class TobiiService:
 
     def get_connection_status(self) -> dict:
         """Returns the current connection status of the eye tracker."""
+        # Prefer externally ingested gaze (bridge) if it is actively streaming.
+        # This is the expected setup for deployed/cloud backends.
+        # Default chosen to tolerate brief network hiccups
+        stream_timeout_s = float(os.getenv("EYE_TRACKER_STREAM_TIMEOUT_S") or os.getenv("EYE_TRACKER_STREAM_TIMEOUT_SEC") or "5")
+        if self._last_external_gaze_received_at_monotonic is not None:
+            age_s = time.monotonic() - self._last_external_gaze_received_at_monotonic
+            if age_s <= stream_timeout_s:
+                return {
+                    "isConnected": True,
+                    "deviceInfo": f"External bridge streaming (last seen {age_s:.1f}s ago)",
+                    "error": None,
+                }
+
         if tr is None:
             return {
                 "isConnected": False,
                 "deviceInfo": None,
-                "error": "Tobii SDK not installed"
+                "error": "No external gaze stream detected (start the gaze bridge); Tobii SDK not installed on server",
             }
         
         eye_tracker = self._find_eye_tracker()
@@ -182,11 +200,14 @@ class TobiiService:
             except Exception:
                 pass
 
-    async def process_external_gaze(self, gaze_data: Dict[str, Any]):
+    def process_external_gaze(self, gaze_data: Dict[str, Any]) -> Optional[Dict[str, Any]]:
         """Inject externally received gaze data (e.g. from local bridge).
 
         Returns the processed event dict (or None) so callers can persist it.
         """
+        # Mark the external stream as alive as soon as we receive a message.
+        self._last_external_gaze_received_at_monotonic = time.monotonic()
+
         if "x" in gaze_data and "y" in gaze_data:
             data = dict(gaze_data)
             # Ensure a session_id is attached if the sender didn't provide one.
@@ -212,18 +233,29 @@ class TobiiService:
             pass
 
         return data
-        
+
+    async def gaze_stream(self) -> AsyncGenerator[Dict[str, Any], None]:
+        """Yields gaze data stream.
+
+        In cloud deployments (Render), there is no local Tobii device. In that case
+        this stream will yield externally ingested gaze from /ws/ingest_gaze.
+        """
+        queue: asyncio.Queue = asyncio.Queue()
+
         async with self._lock:
             self._queues.add(queue)
             # If this is the first subscriber, start tracking
             if len(self._queues) == 1:
                 self.is_tracking = True
                 self._loop = asyncio.get_running_loop()
-                # In cloud deployments there is no local Tobii device.
-                # Still allow streaming of externally ingested gaze.
+
                 if tr is not None and self.eye_tracker is not None:
                     try:
-                        self.eye_tracker.subscribe_to(tr.EYETRACKER_GAZE_DATA, self.gaze_data_callback, as_dictionary=True)
+                        self.eye_tracker.subscribe_to(
+                            tr.EYETRACKER_GAZE_DATA,
+                            self.gaze_data_callback,
+                            as_dictionary=True,
+                        )
                         self._subscribed_to_device = True
                         logger.info("Subscribed to local Tobii gaze data.")
                     except Exception as e:
@@ -236,7 +268,6 @@ class TobiiService:
 
         try:
             while True:
-                # Wait for data
                 data = await queue.get()
                 yield data
         except asyncio.CancelledError:
@@ -244,7 +275,6 @@ class TobiiService:
         finally:
             async with self._lock:
                 self._queues.discard(queue)
-                # If no more subscribers, stop tracking
                 if len(self._queues) == 0:
                     self.is_tracking = False
                     if self._subscribed_to_device and tr is not None and self.eye_tracker is not None:

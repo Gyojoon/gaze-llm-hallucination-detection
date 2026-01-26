@@ -64,6 +64,8 @@ export async function submitQuestionnaire(
     session_id: sessionId,
     trial_id: resp.trialId,
     q1_hallucinated: resp.q1_hallucinated,
+    q1_hallucinated_asked: resp.q1_hallucinated_asked,
+    trial_block: resp.trial_block,
     q2_mental_demand: resp.q2_mental_demand,
     started_at_ms: resp.startedAt,
     finished_reading_at_ms: resp.finishedReadingAt,
