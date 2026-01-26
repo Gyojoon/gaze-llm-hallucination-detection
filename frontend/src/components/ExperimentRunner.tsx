@@ -7,10 +7,9 @@ import { GazeOverlay } from './GazeOverlay';
 import { TrackedText } from './TrackedText';
 import {
   submitQuestionnaire,
-  submitDoneReading,
+  submitTrialComplete,
   startGazeBuffering,
   getAndClearGazeBuffer,
-  peekGazeBuffer
 } from '../api/experiment';
 
 interface ChatMessage {
@@ -35,7 +34,6 @@ export const ExperimentRunner: React.FC<Props> = ({ sessionId, trials, onComplet
   const [showQuestionnaire, setShowQuestionnaire] = useState(false);
   const [finishedReadingAtMs, setFinishedReadingAtMs] = useState<number | null>(null);
   const [readingStartTimeMs, setReadingStartTimeMs] = useState<number | null>(null);
-  const [readingGazeSnapshot, setReadingGazeSnapshot] = useState<ReturnType<typeof peekGazeBuffer> | null>(null);
 
   const current = trials[index];
   // Delay typing start until we actually show the assistant response to avoid pre-generating during the "Thinking" phase.
@@ -63,7 +61,6 @@ export const ExperimentRunner: React.FC<Props> = ({ sessionId, trials, onComplet
       setShowQuestionnaire(false);
       setFinishedReadingAtMs(null);
       setReadingStartTimeMs(null);
-      setReadingGazeSnapshot(null);
       setIndex(i => i + 1);
     } else {
       onComplete();
@@ -90,17 +87,17 @@ export const ExperimentRunner: React.FC<Props> = ({ sessionId, trials, onComplet
     setFinishedReadingAtMs(finishedAt);
 
     if (!includeQuestionnaire) {
-      // Block 1: no questionnaire. Process gaze now (this button is "Next Trial").
+      // Block 1: no questionnaire. Persist + preprocess once per trial.
       const readingStart = readingStartTimeMs ?? (typing.startedAt ?? finishedAt);
-      const readingPoints = getAndClearGazeBuffer();
+      const trialPoints = getAndClearGazeBuffer();
       try {
-        await submitDoneReading(sessionId, current.id, readingStart, finishedAt, readingPoints);
+        await submitTrialComplete(sessionId, current.id, readingStart, finishedAt, trialPoints);
       } catch (e) {
-        console.error('Failed to submit done_reading:', e);
+        console.error('Failed to submit trial_complete:', e);
         if (import.meta.env.DEV) {
           console.warn('Backend unavailable (Offline Mode). Proceeding anyway.');
         } else {
-          alert(`Failed to submit done_reading: ${e instanceof Error ? e.message : 'Unknown error'}. Please try again.`);
+          alert(`Failed to submit trial_complete: ${e instanceof Error ? e.message : 'Unknown error'}. Please try again.`);
           return;
         }
       }
@@ -108,11 +105,7 @@ export const ExperimentRunner: React.FC<Props> = ({ sessionId, trials, onComplet
       return;
     }
 
-    // Block 2: snapshot reading-period gaze now, but run preprocessing when the trial ends
-    // (on questionnaire submit / moving to next trial).
-    setReadingGazeSnapshot(peekGazeBuffer());
-
-    // Show questionnaire; gaze buffer continues collecting and is submitted alongside it.
+    // Block 2: show questionnaire; gaze buffer continues collecting and is submitted alongside it.
     setShowQuestionnaire(true);
   };
 
@@ -130,13 +123,6 @@ export const ExperimentRunner: React.FC<Props> = ({ sessionId, trials, onComplet
         resp,
         trialGazePoints.length > 0 ? trialGazePoints : undefined
       );
-
-      // Run fixation/saccade preprocessing when the trial actually completes.
-      // Prefer the reading-period snapshot captured at "Done Reading".
-      const readingStart = readingStartTimeMs ?? resp.startedAt;
-      const readingEnd = finishedReadingAtMs ?? resp.finishedReadingAt;
-      const readingPoints = readingGazeSnapshot ?? [];
-      await submitDoneReading(sessionId, current.id, readingStart, readingEnd, readingPoints);
     } catch (e) {
       console.error('Failed to submit questionnaire:', e);
       if (import.meta.env.DEV) {

@@ -37,7 +37,11 @@ async def lifespan(app: FastAPI):
     logger.info("Initializing database...")
     database.initialize()
     logger.info("Initializing consent database...")
-    consent_database.initialize()
+    try:
+        consent_database.initialize()
+    except RuntimeError as e:
+        # Allow running without a separate consent DB in local/dev.
+        logger.warning("Consent database not initialized: %s", str(e))
     logger.info("Initializing Tobii service...")
     tobii_service.initialize()
     logger.info("Application startup complete")

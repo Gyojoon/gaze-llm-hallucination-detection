@@ -116,6 +116,20 @@ class QuestionnaireSubmitRequest(BaseModel):
     questionnaire_gaze_points: Optional[List[dict]] = None
 
 
+class TrialCompleteRequest(BaseModel):
+    """Submit a completed trial with full-trial gaze points.
+
+    This is used for trials without an in-trial questionnaire (e.g., Block 1),
+    so we still persist + preprocess gaze once per trial.
+    """
+
+    session_id: int
+    trial_id: str
+    started_at_ms: Optional[float] = None
+    submitted_at_ms: Optional[float] = None
+    trial_gaze_points: Optional[List[dict]] = None
+
+
 class ConsentSubmitRequest(BaseModel):
     """Pre-questionnaire consent submission.
 

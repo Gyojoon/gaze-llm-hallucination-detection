@@ -188,12 +188,12 @@ class PreprocessingService:
         quality_record = models.TrialQualityMetrics(
             session_id=session_db_id,
             trial_id=trial_id,
-            total_samples=quality_metrics.total_samples,
-            valid_samples=quality_metrics.valid_samples,
-            missing_percentage=quality_metrics.missing_percentage,
-            mean_calibration_error=quality_metrics.mean_calibration_error,
-            is_valid=quality_metrics.is_valid,
-            rejection_reason=quality_metrics.rejection_reason,
+            total_samples=convert_numpy_types(quality_metrics.total_samples),
+            valid_samples=convert_numpy_types(quality_metrics.valid_samples),
+            missing_percentage=convert_numpy_types(quality_metrics.missing_percentage),
+            mean_calibration_error=convert_numpy_types(quality_metrics.mean_calibration_error),
+            is_valid=bool(quality_metrics.is_valid),
+            rejection_reason=convert_numpy_types(quality_metrics.rejection_reason),
             fixation_count=len(fixations),
             saccade_count=len(saccades)
         )
@@ -203,15 +203,16 @@ class PreprocessingService:
         for fix in fixations:
             fixation_record = models.Fixation(
                 session_id=session_db_id,
-                start_time=fix.start_time,
-                end_time=fix.end_time,
-                duration=fix.duration,
-                x=fix.x,
-                y=fix.y,
-                screen_x=fix.screen_x,
-                screen_y=fix.screen_y,
-                point_count=fix.point_count,
-                dispersion=fix.dispersion
+                start_time=convert_numpy_types(fix.start_time),
+                end_time=convert_numpy_types(fix.end_time),
+                duration=convert_numpy_types(fix.duration),
+                x=convert_numpy_types(fix.x),
+                y=convert_numpy_types(fix.y),
+                screen_x=convert_numpy_types(fix.screen_x),
+                screen_y=convert_numpy_types(fix.screen_y),
+                point_count=convert_numpy_types(fix.point_count),
+                dispersion=convert_numpy_types(fix.dispersion),
+                span_id=getattr(fix, "span_id", None),
             )
             self.db.add(fixation_record)
         
@@ -219,15 +220,15 @@ class PreprocessingService:
         for sac in saccades:
             saccade_record = models.Saccade(
                 session_id=session_db_id,
-                start_time=sac.start_time,
-                end_time=sac.end_time,
-                duration=sac.duration,
-                start_x=sac.start_x,
-                start_y=sac.start_y,
-                end_x=sac.end_x,
-                end_y=sac.end_y,
-                amplitude=sac.amplitude,
-                velocity=sac.velocity
+                start_time=convert_numpy_types(sac.start_time),
+                end_time=convert_numpy_types(sac.end_time),
+                duration=convert_numpy_types(sac.duration),
+                start_x=convert_numpy_types(sac.start_x),
+                start_y=convert_numpy_types(sac.start_y),
+                end_x=convert_numpy_types(sac.end_x),
+                end_y=convert_numpy_types(sac.end_y),
+                amplitude=convert_numpy_types(sac.amplitude),
+                velocity=convert_numpy_types(sac.velocity),
             )
             self.db.add(saccade_record)
         
@@ -428,6 +429,11 @@ class PreprocessingService:
         self._save_trial_fixations_and_saccades(session_id, trial_id, fixations, saccades)
         
         self.db.commit()
+
+        # Update (upsert) user-level aggregation so user_gaze_data is never empty.
+        # This is also computed on-demand by /experiment/user_gaze_stats and exports,
+        # but persisting it here makes the table reflect completed trials immediately.
+        self.aggregate_user_gaze_data(session_id)
         
         # Create response schema
         trial_data_schema = schemas.TrialGazeDataSchema(

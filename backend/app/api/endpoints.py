@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException, Header, status
 from sqlalchemy.orm import Session
-from sqlalchemy import func
+from sqlalchemy import func, inspect
 from typing import List
 import numpy as np
 from datetime import datetime
@@ -10,7 +10,7 @@ from app.models.schemas import (
     EyeTrackerStatusResponse,
     PreprocessGazeRequest, PreprocessGazeResponse,
     FixationSchema, QualityMetricsSchema,
-    DoneReadingRequest, DoneReadingResponse,
+    RawGazePointSchema,
     UserGazeExportSchema
 )
 from app.models.db_schemas import (
@@ -18,6 +18,7 @@ from app.models.db_schemas import (
     SessionDataExport, VerificationExport, GazeMetricsExport,
     UpdateUserFeedbackRequest, BulkGazeEventsRequest, GazeEventIn,
     QuestionnaireSubmitRequest,
+    TrialCompleteRequest,
     TopicSelectionSubmitRequest,
     ConsentSubmitRequest,
     ConsentSubmitResponse,
@@ -60,6 +61,38 @@ def require_pii_api_key(x_api_key: str = Header(default=None)):
         return
     if x_api_key != PII_API_KEY:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid or missing API key")
+
+
+@router.get("/admin/db_status", dependencies=[Depends(require_pii_api_key)])
+def db_status(db: Session = Depends(get_db)):
+    """Debug endpoint to validate DB connectivity and required table presence.
+
+    Helpful when tables appear "missing" in Supabase/SQLite due to connecting to a different DB.
+    """
+    bind = db.get_bind()
+    inspector = inspect(bind)
+    required_tables = [
+        "sessions",
+        "gaze_events",
+        "trial_gaze_points",
+        "trial_gaze_data",
+        "trial_quality_metrics",
+        "fixations",
+        "saccades",
+        "user_gaze_data",
+    ]
+    missing = [t for t in required_tables if not inspector.has_table(t)]
+
+    try:
+        database_url = bind.url.render_as_string(hide_password=True)
+    except Exception:
+        database_url = str(getattr(bind, "url", "<unknown>"))
+
+    return {
+        "database_url": database_url,
+        "missing_required_tables": missing,
+        "tables": sorted(inspector.get_table_names()),
+    }
 
 
 @router.post("/experiment/consent", response_model=ConsentSubmitResponse, dependencies=[Depends(require_pii_api_key)])
@@ -516,6 +549,13 @@ def submit_questionnaire(
 
 
             try:
+                # Replace any previously stored points for this trial (e.g., if the
+                # reading-period handler stored a subset earlier).
+                db.query(TrialGazePoint).filter(
+                    TrialGazePoint.session_id == request.session_id,
+                    TrialGazePoint.trial_id == request.trial_id,
+                ).delete(synchronize_session=False)
+
                 points = [
                     TrialGazePoint(
                         session_id=request.session_id,
@@ -532,6 +572,44 @@ def submit_questionnaire(
                 ]
                 if points:
                     db.bulk_save_objects(points)
+
+                # Preprocess once per trial using the same full-trial buffer.
+                # (No reading/questionnaire split; this replaces the legacy done_reading flow.)
+                if points:
+                    preprocessing_service = PreprocessingService(db)
+
+                    start_ms = request.started_at_ms
+                    end_ms = request.submitted_at_ms
+                    if (start_ms is None or end_ms is None) and points:
+                        ts = [p.timestamp for p in points]
+                        if ts:
+                            start_ms = start_ms or (min(ts) / 1000.0)
+                            end_ms = end_ms or (max(ts) / 1000.0)
+
+                    if start_ms is None or end_ms is None:
+                        raise ValueError("Missing trial start/end timestamps for preprocessing")
+
+                    raw_points = [
+                        RawGazePointSchema(
+                            timestamp=float(p.timestamp),
+                            x=float(p.x),
+                            y=float(p.y),
+                            left_validity=bool(p.left_validity) if p.left_validity is not None else True,
+                            right_validity=bool(p.right_validity) if p.right_validity is not None else True,
+                            target_id=p.target_id,
+                        )
+                        for p in points
+                    ]
+
+                    preprocessing_service.process_trial_gaze_data(
+                        session_id=request.session_id,
+                        trial_id=request.trial_id,
+                        reading_start_time_ms=float(start_ms),
+                        reading_end_time_ms=float(end_ms),
+                        gaze_points=raw_points,
+                        velocity_threshold=100.0,
+                        missing_threshold=0.4,
+                    )
             except Exception as e:
                 logger.error("Failed to store trial gaze points: %s", str(e), exc_info=True)
                 raise HTTPException(status_code=500, detail="Error saving trial gaze points")
@@ -682,67 +760,88 @@ def get_session_quality_metrics(
     return metrics
 
 
-# ========== Option B: "Done Reading" Data Collection Endpoints ==========
-
-@router.post("/experiment/done_reading", response_model=DoneReadingResponse)
-def done_reading(
-    request: DoneReadingRequest,
+@router.post("/experiment/trial_complete", dependencies=[Depends(require_pii_api_key)])
+def trial_complete(
+    request: TrialCompleteRequest,
     db: Session = Depends(get_db)
 ):
+    """Persist + preprocess a completed trial.
+
+    This endpoint is used for trials that do not show an in-trial questionnaire.
+    It stores the full-trial gaze buffer and runs fixation/saccade preprocessing once.
     """
-    Process gaze data when user clicks "Done Reading" button.
-    
-    Option B Implementation:
-    - Collects eye-tracking data from READING PERIOD ONLY
-    - Excludes data from questionnaire period
-    - Stores trial-level data
-    - Updates user-level aggregation
-    
-    Args:
-        request: DoneReadingRequest with:
-            - session_id: Database session ID
-            - trial_id: Trial identifier (e.g., "L1-Q1-hallucinated")
-            - reading_start_time_ms: When text appeared
-            - reading_end_time_ms: When user clicked "Done Reading"
-            - raw_gaze_points: Gaze points during reading period
-    
-    Returns:
-        DoneReadingResponse with trial-level gaze metrics
-    """
-    logger.info(f"Processing 'Done Reading' for trial {request.trial_id} in session {request.session_id}")
-    logger.info(f"Reading period: {request.reading_start_time_ms}ms - {request.reading_end_time_ms}ms ({request.reading_end_time_ms - request.reading_start_time_ms}ms duration)")
-    logger.info(f"Gaze points received: {len(request.raw_gaze_points)}")
-    
-    # Verify session exists
     session = db_service.get_session_by_id(db, request.session_id)
     if not session:
-        logger.error(f"Session {request.session_id} not found")
         raise HTTPException(status_code=404, detail="Session not found")
-    
-    try:
-        preprocessing_service = PreprocessingService(db)
-        
-        # Process trial gaze data
-        response = preprocessing_service.process_trial_gaze_data(
+
+    gaze_points = request.trial_gaze_points or []
+    if not gaze_points:
+        return {"message": "Trial completed (no gaze points)", "saved_points": 0}
+
+    # Replace any previously stored points for this trial
+    db.query(TrialGazePoint).filter(
+        TrialGazePoint.session_id == request.session_id,
+        TrialGazePoint.trial_id == request.trial_id,
+    ).delete(synchronize_session=False)
+
+    points = [
+        TrialGazePoint(
             session_id=request.session_id,
             trial_id=request.trial_id,
-            reading_start_time_ms=request.reading_start_time_ms,
-            reading_end_time_ms=request.reading_end_time_ms,
-            gaze_points=request.raw_gaze_points,
-            velocity_threshold=100.0,  # I-VT threshold
-            missing_threshold=0.4  # 40% missing data threshold
+            timestamp=float(p.get("timestamp")),
+            x=float(p.get("x")),
+            y=float(p.get("y")),
+            left_validity=p.get("left_validity"),
+            right_validity=p.get("right_validity"),
+            target_id=p.get("target_id"),
         )
-        
-        logger.info(f"Trial {request.trial_id} processed: {response.trial_gaze_data.fixation_count} fixations, quality_valid={response.trial_quality_valid}")
-        
-        return response
-        
-    except ValueError as e:
-        logger.error(f"Validation error processing trial {request.trial_id}: {str(e)}")
-        raise HTTPException(status_code=400, detail=str(e))
+        for p in gaze_points
+        if p.get("timestamp") is not None and p.get("x") is not None and p.get("y") is not None
+    ]
+    if points:
+        db.bulk_save_objects(points)
+
+    try:
+        preprocessing_service = PreprocessingService(db)
+
+        start_ms = request.started_at_ms
+        end_ms = request.submitted_at_ms
+        if (start_ms is None or end_ms is None) and points:
+            ts = [p.timestamp for p in points]
+            if ts:
+                start_ms = start_ms or (min(ts) / 1000.0)
+                end_ms = end_ms or (max(ts) / 1000.0)
+
+        if start_ms is None or end_ms is None:
+            raise ValueError("Missing trial start/end timestamps for preprocessing")
+
+        raw_points = [
+            RawGazePointSchema(
+                timestamp=float(p.timestamp),
+                x=float(p.x),
+                y=float(p.y),
+                left_validity=bool(p.left_validity) if p.left_validity is not None else True,
+                right_validity=bool(p.right_validity) if p.right_validity is not None else True,
+                target_id=p.target_id,
+            )
+            for p in points
+        ]
+
+        preprocessing_service.process_trial_gaze_data(
+            session_id=request.session_id,
+            trial_id=request.trial_id,
+            reading_start_time_ms=float(start_ms),
+            reading_end_time_ms=float(end_ms),
+            gaze_points=raw_points,
+            velocity_threshold=100.0,
+            missing_threshold=0.4,
+        )
     except Exception as e:
-        logger.error(f"Error processing trial {request.trial_id}: {str(e)}", exc_info=True)
-        raise HTTPException(status_code=500, detail="Error processing trial gaze data")
+        logger.error("Failed to preprocess trial gaze points: %s", str(e), exc_info=True)
+        raise HTTPException(status_code=500, detail="Error preprocessing trial gaze points")
+
+    db.commit()
+    return {"message": "Trial completed", "saved_points": len(points)}
 
 
 @router.get("/experiment/user_gaze_export/{session_id}", response_model=UserGazeExportSchema)
