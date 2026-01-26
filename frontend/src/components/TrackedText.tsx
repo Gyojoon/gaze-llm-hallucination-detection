@@ -12,8 +12,8 @@ export const TrackedText: React.FC<Props> = ({ text, prefix }) => {
                 <p key={i} className="mb-4 text-[20px] leading-relaxed">
                     {p.split(' ').map((word, wIndex) => (
                         <React.Fragment key={wIndex}>
-                            {/* Simplified ID format: {prefix}-w{wIndex} */}
-                            <span data-word-id={`${prefix}-w${wIndex}`}>{word}</span>
+                            {/* Simplified ID format: {prefix}-w{wIndex}-{word} */}
+                            <span data-word-id={`${prefix}-w${wIndex}-${word}`}>{word}</span>
                             {' '}
                         </React.Fragment>
                     ))}
