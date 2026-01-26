@@ -32,6 +32,15 @@ export function getAndClearGazeBuffer() {
 }
 
 /**
+ * Get a snapshot of the current gaze buffer without clearing it.
+ * Useful when we want to submit reading-period data at "Done Reading"
+ * but keep collecting through the in-trial questionnaire.
+ */
+export function peekGazeBuffer() {
+  return [...gazeBuffer];
+}
+
+/**
  * Add a gaze point to the current trial buffer
  * Called from the gaze websocket/mock gaze hook
  * Routes to appropriate buffer based on tracking state
@@ -116,12 +125,21 @@ export async function submitDoneReading(
   readingEndTimeMs: number,
   gazePoints: GazePoint[]
 ) {
+  // Backend expects RawGazePointSchema.timestamp in microseconds.
+  // Our client buffers timestamps as ms (Date.now() / websocket timestamp).
+  // Convert ms -> µs, but avoid double-converting if already in µs.
+  const toMicros = (ts: number) => (ts > 1e14 ? ts : ts * 1000);
+  const gazePointsMicros = gazePoints.map(p => ({
+    ...p,
+    timestamp: toMicros(p.timestamp),
+  }));
+
   const payload = {
     session_id: sessionId,
     trial_id: trialId,
     reading_start_time_ms: readingStartTimeMs,
     reading_end_time_ms: readingEndTimeMs,
-    raw_gaze_points: gazePoints,
+    raw_gaze_points: gazePointsMicros,
   };
 
   const res = await fetch(`${BASE_URL}/api/experiment/done_reading`, {
