@@ -509,6 +509,12 @@ def submit_questionnaire(
         # Prefer the new field; fall back to legacy questionnaire_gaze_points.
         gaze_points = request.trial_gaze_points or request.questionnaire_gaze_points
         if gaze_points:
+            if len(gaze_points) > 0:
+                logger.info(f"DEBUG: Gaze points count: {len(gaze_points)}")
+                logger.info(f"DEBUG: First point keys: {gaze_points[0].keys()}")
+                logger.info(f"DEBUG: First point target_id: {gaze_points[0].get('target_id')}")
+
+
             try:
                 points = [
                     TrialGazePoint(

@@ -60,6 +60,10 @@ export async function submitQuestionnaire(
   resp: QuestionnaireResponse,
   trialGazePoints?: GazePoint[]
 ) {
+  if (trialGazePoints && trialGazePoints.length > 0) {
+    console.log('first gaze point being sent:', trialGazePoints[0]);
+  }
+
   const payload = {
     session_id: sessionId,
     trial_id: resp.trialId,
