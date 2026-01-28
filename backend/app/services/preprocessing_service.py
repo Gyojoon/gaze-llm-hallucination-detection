@@ -45,7 +45,7 @@ class PreprocessingService:
         self.db = db
         # Initialize with better defaults for noisy/jittery data
         self.preprocessor = GazePreprocessor(
-            velocity_threshold=100.0,  # Higher threshold handles jitter better
+            velocity_threshold=50.0,
             smoothing_window=5  # Smooth over 5 samples
         )
     
@@ -61,7 +61,7 @@ class PreprocessingService:
         session_id: str,
         gaze_points: List[schemas.RawGazePointSchema],
         trial_id: Optional[str] = None,
-        velocity_threshold: float = 100.0,  # Increased default for noisy data
+        velocity_threshold: float = 50.0,
         missing_threshold: float = 0.4,
         save_to_db: bool = True
     ) -> schemas.PreprocessGazeResponse:
@@ -188,12 +188,12 @@ class PreprocessingService:
         quality_record = models.TrialQualityMetrics(
             session_id=session_db_id,
             trial_id=trial_id,
-            total_samples=quality_metrics.total_samples,
-            valid_samples=quality_metrics.valid_samples,
-            missing_percentage=quality_metrics.missing_percentage,
-            mean_calibration_error=quality_metrics.mean_calibration_error,
-            is_valid=quality_metrics.is_valid,
-            rejection_reason=quality_metrics.rejection_reason,
+            total_samples=convert_numpy_types(quality_metrics.total_samples),
+            valid_samples=convert_numpy_types(quality_metrics.valid_samples),
+            missing_percentage=convert_numpy_types(quality_metrics.missing_percentage),
+            mean_calibration_error=convert_numpy_types(quality_metrics.mean_calibration_error),
+            is_valid=bool(quality_metrics.is_valid),
+            rejection_reason=convert_numpy_types(quality_metrics.rejection_reason),
             fixation_count=len(fixations),
             saccade_count=len(saccades)
         )
@@ -203,15 +203,16 @@ class PreprocessingService:
         for fix in fixations:
             fixation_record = models.Fixation(
                 session_id=session_db_id,
-                start_time=fix.start_time,
-                end_time=fix.end_time,
-                duration=fix.duration,
-                x=fix.x,
-                y=fix.y,
-                screen_x=fix.screen_x,
-                screen_y=fix.screen_y,
-                point_count=fix.point_count,
-                dispersion=fix.dispersion
+                start_time=convert_numpy_types(fix.start_time),
+                end_time=convert_numpy_types(fix.end_time),
+                duration=convert_numpy_types(fix.duration),
+                x=convert_numpy_types(fix.x),
+                y=convert_numpy_types(fix.y),
+                screen_x=convert_numpy_types(fix.screen_x),
+                screen_y=convert_numpy_types(fix.screen_y),
+                point_count=convert_numpy_types(fix.point_count),
+                dispersion=convert_numpy_types(fix.dispersion),
+                span_id=getattr(fix, "span_id", None),
             )
             self.db.add(fixation_record)
         
@@ -219,15 +220,15 @@ class PreprocessingService:
         for sac in saccades:
             saccade_record = models.Saccade(
                 session_id=session_db_id,
-                start_time=sac.start_time,
-                end_time=sac.end_time,
-                duration=sac.duration,
-                start_x=sac.start_x,
-                start_y=sac.start_y,
-                end_x=sac.end_x,
-                end_y=sac.end_y,
-                amplitude=sac.amplitude,
-                velocity=sac.velocity
+                start_time=convert_numpy_types(sac.start_time),
+                end_time=convert_numpy_types(sac.end_time),
+                duration=convert_numpy_types(sac.duration),
+                start_x=convert_numpy_types(sac.start_x),
+                start_y=convert_numpy_types(sac.start_y),
+                end_x=convert_numpy_types(sac.end_x),
+                end_y=convert_numpy_types(sac.end_y),
+                amplitude=convert_numpy_types(sac.amplitude),
+                velocity=convert_numpy_types(sac.velocity),
             )
             self.db.add(saccade_record)
         
@@ -319,7 +320,7 @@ class PreprocessingService:
         reading_start_time_ms: float,
         reading_end_time_ms: float,
         gaze_points: List[schemas.RawGazePointSchema],
-        velocity_threshold: float = 100.0,
+        velocity_threshold: float = 50.0,
         missing_threshold: float = 0.4
     ) -> schemas.DoneReadingResponse:
         """
@@ -428,6 +429,11 @@ class PreprocessingService:
         self._save_trial_fixations_and_saccades(session_id, trial_id, fixations, saccades)
         
         self.db.commit()
+
+        # Update (upsert) user-level aggregation so user_gaze_data is never empty.
+        # This is also computed on-demand by /experiment/user_gaze_stats and exports,
+        # but persisting it here makes the table reflect completed trials immediately.
+        self.aggregate_user_gaze_data(session_id)
         
         # Create response schema
         trial_data_schema = schemas.TrialGazeDataSchema(
@@ -538,31 +544,57 @@ class PreprocessingService:
         Returns:
             UserGazeDataSchema with aggregated metrics
         """
-        # Get all trial gaze data for this session
+        # Aggregate metrics are derived from trial_gaze_data (valid trials only)
+        # and then materialized into user_gaze_data for convenient querying.
+        total_trials = self.db.query(models.TrialGazeData).filter(
+            models.TrialGazeData.session_id == session_id
+        ).count()
+
         trial_data = self.db.query(models.TrialGazeData).filter(
             models.TrialGazeData.session_id == session_id,
-            models.TrialGazeData.is_valid == True
+            models.TrialGazeData.is_valid.is_(True)
         ).all()
-        
+
+        valid_trials = len(trial_data)
+
+        # Create or update user gaze data record (always upsert a row)
+        user_gaze = self.db.query(models.UserGazeData).filter(
+            models.UserGazeData.session_id == session_id
+        ).first()
+
+        if not user_gaze:
+            user_gaze = models.UserGazeData(session_id=session_id)
+            self.db.add(user_gaze)
+
         if not trial_data:
-            # Return empty/default aggregate if no valid trials
+            # Persist an explicit "empty" aggregate so the table isn't empty
+            # even if preprocessing hasn't produced valid trials yet.
+            user_gaze.total_trials_completed = total_trials
+            user_gaze.valid_trials = 0
+            user_gaze.total_reading_time_ms = 0.0
+            user_gaze.total_fixation_count = 0
+            user_gaze.total_saccade_count = 0
+            user_gaze.mean_fixation_duration_ms = None
+            user_gaze.overall_fixation_time_ms = 0.0
+            user_gaze.overall_missing_percentage = 0.0
+            user_gaze.average_missing_percentage = None
+            user_gaze.aggregated_span_metrics = None
+            user_gaze.mean_saccade_velocity = None
+            user_gaze.mean_fixation_amplitude = None
+
+            self.db.commit()
+
             return schemas.UserGazeDataSchema(
                 session_id=session_id,
-                total_trials_completed=0,
+                total_trials_completed=total_trials,
                 valid_trials=0,
                 total_reading_time_ms=0.0,
                 total_fixation_count=0,
                 total_saccade_count=0,
                 overall_fixation_time_ms=0.0,
-                overall_missing_percentage=0.0
+                overall_missing_percentage=0.0,
             )
         
-        # Aggregate metrics
-        total_trials = self.db.query(models.TrialGazeData).filter(
-            models.TrialGazeData.session_id == session_id
-        ).count()
-        
-        valid_trials = len(trial_data)
         total_reading_time = sum(t.reading_duration_ms for t in trial_data)
         total_fixations = sum(t.fixation_count for t in trial_data)
         total_saccades = sum(t.saccade_count for t in trial_data)
@@ -583,15 +615,6 @@ class PreprocessingService:
         
         # Get saccade statistics for velocity/amplitude
         mean_velocity, mean_amplitude = self._compute_saccade_stats(session_id)
-        
-        # Create or update user gaze data record
-        user_gaze = self.db.query(models.UserGazeData).filter(
-            models.UserGazeData.session_id == session_id
-        ).first()
-        
-        if not user_gaze:
-            user_gaze = models.UserGazeData(session_id=session_id)
-            self.db.add(user_gaze)
         
         # Update aggregated values
         user_gaze.total_trials_completed = total_trials

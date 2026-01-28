@@ -32,6 +32,15 @@ export function getAndClearGazeBuffer() {
 }
 
 /**
+ * Get a snapshot of the current gaze buffer without clearing it.
+ * Useful when we want to submit reading-period data at "Done Reading"
+ * but keep collecting through the in-trial questionnaire.
+ */
+export function peekGazeBuffer() {
+  return [...gazeBuffer];
+}
+
+/**
  * Add a gaze point to the current trial buffer
  * Called from the gaze websocket/mock gaze hook
  * Routes to appropriate buffer based on tracking state
@@ -60,6 +69,20 @@ export async function submitQuestionnaire(
   resp: QuestionnaireResponse,
   trialGazePoints?: GazePoint[]
 ) {
+  if (trialGazePoints && trialGazePoints.length > 0) {
+    console.log('first gaze point being sent:', trialGazePoints[0]);
+  }
+
+  // Backend expects RawGazePointSchema.timestamp in microseconds.
+  // Convert ms -> µs, but avoid double-converting if already in µs.
+  const toMicros = (ts: number) => (ts > 1e14 ? ts : ts * 1000);
+  const trialGazePointsMicros = trialGazePoints
+    ? trialGazePoints.map(p => ({
+        ...p,
+        timestamp: toMicros(p.timestamp),
+      }))
+    : undefined;
+
   const payload = {
     session_id: sessionId,
     trial_id: resp.trialId,
@@ -70,7 +93,7 @@ export async function submitQuestionnaire(
     started_at_ms: resp.startedAt,
     finished_reading_at_ms: resp.finishedReadingAt,
     submitted_at_ms: resp.submittedAt,
-    trial_gaze_points: trialGazePoints,
+    trial_gaze_points: trialGazePointsMicros,
   };
 
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
@@ -98,41 +121,44 @@ export async function submitQuestionnaire(
   }
 }
 
-/**
- * Submit "Done Reading" event with trial gaze data (Option B)
- * 
- * Called when user clicks "Done Reading" button.
- * Sends:
- * - Trial ID
- * - Reading start/end times
- * - All gaze points collected during reading phase
- * 
- * Returns trial-level gaze data summary
- */
-export async function submitDoneReading(
+export async function submitTrialComplete(
   sessionId: number,
   trialId: string,
-  readingStartTimeMs: number,
-  readingEndTimeMs: number,
-  gazePoints: GazePoint[]
+  startedAtMs: number,
+  submittedAtMs: number,
+  trialGazePoints: GazePoint[]
 ) {
+  // Backend expects RawGazePointSchema.timestamp in microseconds.
+  // Convert ms -> µs, but avoid double-converting if already in µs.
+  const toMicros = (ts: number) => (ts > 1e14 ? ts : ts * 1000);
+  const trialGazePointsMicros = trialGazePoints.map(p => ({
+    ...p,
+    timestamp: toMicros(p.timestamp),
+  }));
+
   const payload = {
     session_id: sessionId,
     trial_id: trialId,
-    reading_start_time_ms: readingStartTimeMs,
-    reading_end_time_ms: readingEndTimeMs,
-    raw_gaze_points: gazePoints,
+    started_at_ms: startedAtMs,
+    submitted_at_ms: submittedAtMs,
+    trial_gaze_points: trialGazePointsMicros,
   };
 
-  const res = await fetch(`${BASE_URL}/api/experiment/done_reading`, {
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  const apiKey = import.meta.env.VITE_PII_API_KEY;
+  if (apiKey) {
+    headers['X-API-Key'] = apiKey;
+  }
+
+  const res = await fetch(`${BASE_URL}/api/experiment/trial_complete`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers,
     body: JSON.stringify(payload),
   });
 
   if (!res.ok) {
     const text = await res.text();
-    throw new Error(`Failed to submit done_reading: ${res.status} ${text}`);
+    throw new Error(`Failed to submit trial_complete: ${res.status} ${text}`);
   }
   return res.json();
 }

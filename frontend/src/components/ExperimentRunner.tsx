@@ -7,8 +7,9 @@ import { GazeOverlay } from './GazeOverlay';
 import { TrackedText } from './TrackedText';
 import {
   submitQuestionnaire,
+  submitTrialComplete,
   startGazeBuffering,
-  getAndClearGazeBuffer
+  getAndClearGazeBuffer,
 } from '../api/experiment';
 
 interface ChatMessage {
@@ -32,6 +33,7 @@ export const ExperimentRunner: React.FC<Props> = ({ sessionId, trials, onComplet
   const [waitingForResponse, setWaitingForResponse] = useState(false);
   const [showQuestionnaire, setShowQuestionnaire] = useState(false);
   const [finishedReadingAtMs, setFinishedReadingAtMs] = useState<number | null>(null);
+  const [readingStartTimeMs, setReadingStartTimeMs] = useState<number | null>(null);
 
   const current = trials[index];
   // Delay typing start until we actually show the assistant response to avoid pre-generating during the "Thinking" phase.
@@ -58,6 +60,7 @@ export const ExperimentRunner: React.FC<Props> = ({ sessionId, trials, onComplet
       setWaitingForResponse(false);
       setShowQuestionnaire(false);
       setFinishedReadingAtMs(null);
+      setReadingStartTimeMs(null);
       setIndex(i => i + 1);
     } else {
       onComplete();
@@ -71,6 +74,7 @@ export const ExperimentRunner: React.FC<Props> = ({ sessionId, trials, onComplet
     setIsThinking(true);
     setTimeout(() => {
       setIsThinking(false);
+      setReadingStartTimeMs(Date.now());
       startGazeBuffering();
       setWaitingForResponse(true);
     }, 2000);
@@ -79,16 +83,29 @@ export const ExperimentRunner: React.FC<Props> = ({ sessionId, trials, onComplet
   const handleDoneReading = async () => {
     if (!sessionId || !current) return;
 
-    setFinishedReadingAtMs(Date.now());
+    const finishedAt = Date.now();
+    setFinishedReadingAtMs(finishedAt);
 
     if (!includeQuestionnaire) {
-      // Block 1: no questionnaire. Clear gaze buffer and advance immediately.
-      getAndClearGazeBuffer();
+      // Block 1: no questionnaire. Persist + preprocess once per trial.
+      const readingStart = readingStartTimeMs ?? (typing.startedAt ?? finishedAt);
+      const trialPoints = getAndClearGazeBuffer();
+      try {
+        await submitTrialComplete(sessionId, current.id, readingStart, finishedAt, trialPoints);
+      } catch (e) {
+        console.error('Failed to submit trial_complete:', e);
+        if (import.meta.env.DEV) {
+          console.warn('Backend unavailable (Offline Mode). Proceeding anyway.');
+        } else {
+          alert(`Failed to submit trial_complete: ${e instanceof Error ? e.message : 'Unknown error'}. Please try again.`);
+          return;
+        }
+      }
       advanceToNextTrial();
       return;
     }
 
-    // Block 2: show questionnaire; gaze buffer is submitted alongside it.
+    // Block 2: show questionnaire; gaze buffer continues collecting and is submitted alongside it.
     setShowQuestionnaire(true);
   };
 

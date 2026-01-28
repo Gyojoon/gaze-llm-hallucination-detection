@@ -44,20 +44,53 @@ class Database:
         )
 
         # Safety net for deployments where Alembic migrations haven't been applied.
-        # We rely on the gaze_events table for bridge ingestion; if it's missing,
-        # create it so the experiment can still run.
+        # We rely on these tables for ingestion + preprocessing; if they're missing,
+        # create them so the experiment can still run.
         try:
             inspector = inspect(self.engine)
-            if not inspector.has_table("gaze_events"):
-                from app.database.models import GazeEvent
+            missing_tables = []
 
+            # Minimal set of tables required for core data collection + preprocessing.
+            # Note: we still prefer Alembic for schema management; this is a runtime fallback.
+            required_models = {
+                "sessions": "Session",
+                "gaze_events": "GazeEvent",
+                "trial_gaze_points": "TrialGazePoint",
+                "trial_gaze_data": "TrialGazeData",
+                "trial_quality_metrics": "TrialQualityMetrics",
+                "fixations": "Fixation",
+                "saccades": "Saccade",
+                "user_gaze_data": "UserGazeData",
+            }
+
+            for table_name, model_name in required_models.items():
+                if not inspector.has_table(table_name):
+                    missing_tables.append(table_name)
+
+            if missing_tables:
                 logger.warning(
-                    "Database is missing required table 'gaze_events'. "
-                    "Creating it automatically (check your Alembic migrations/deploy step)."
+                    "Database is missing required tables %s. Creating them automatically "
+                    "(check your Alembic migrations/deploy step).",
+                    missing_tables,
                 )
-                GazeEvent.__table__.create(self.engine, checkfirst=True)
+                from app.database import models as db_models
+
+                # Create in a safe order (FK dependencies)
+                for model_name in [
+                    "Session",
+                    "GazeEvent",
+                    "TrialGazePoint",
+                    "TrialGazeData",
+                    "TrialQualityMetrics",
+                    "Fixation",
+                    "Saccade",
+                    "UserGazeData",
+                ]:
+                    model = getattr(db_models, model_name, None)
+                    if model is not None:
+                        model.__table__.create(self.engine, checkfirst=True)
         except Exception:
-            logger.error("Failed while ensuring gaze_events table exists", exc_info=True)
+            logger.error("Failed while ensuring required tables exist", exc_info=True)
         
         # Create session factory
         self.SessionLocal = sessionmaker(
