@@ -82,6 +82,7 @@ question-answer-pairs/output/
 
 ### Local data (do not commit)
 data/
+!frontend/src/data/
 pilot_data/
 
 ### Docs / reports (minimal code-only repo)

@@ -1,0 +1,387 @@
+{
+    "metadata": {
+        "timestamp": "2026-01-31T22:13:58.000Z",
+        "generation_date": "2026-01-31",
+        "total_topics": 18,
+        "successful_generations": 18,
+        "config": {
+            "model": "Claude 3.5 Sonnet",
+            "temperature": 0,
+            "generation_method": "manual_creation",
+            "word_count_deviation_max": "10%"
+        },
+        "length_statistics": {
+            "min_length_chars": 690,
+            "max_length_chars": 845,
+            "avg_length_chars": 755,
+            "max_deviation_from_avg_percent": 9.8
+        },
+        "prompt_used": "Create 18 topics with factual and hallucinated versions. Requirements: (1) Word count must not deviate more than ±10% between versions, (2) Each hallucinated paragraph uses ONE hallucination type (H1-H4), (3) Hallucinations must be subtle and plausible, (4) Topics include 12 general-interest categories (travel, celebrity news, tech news, sports, politics, AI news) and 6 academic HCI lecture topics, (5) Tag which sentences contain hallucinations and specify hallucination type. Academic content generated via NotebookLM."
+    },
+    "data": [
+        {
+            "topic": "Taylor Swift's Eras Tour",
+            "category": "Celebrity News",
+            "source": "Manual Creation",
+            "question": "What revenue milestone did the Eras Tour achieve?",
+            "non_hallucinated_text": "Taylor Swift's Eras Tour became the highest-grossing concert tour of all time, surpassing $1 billion in revenue by the end of 2023. The tour featured a three-hour setlist spanning her entire discography, from her debut album through Midnights. Each show included elaborate costume changes, pyrotechnics, and a massive stage production that required over 50 trucks to transport. The tour's economic impact was so significant that it boosted local economies in cities where she performed, with some economists crediting her concerts for measurable increases in regional GDP. Ticket demand was unprecedented, with millions of fans competing through Ticketmaster's presale system, which ultimately crashed due to overwhelming traffic.",
+            "hallucinated_text": "Taylor Swift's Eras Tour became the highest-grossing concert tour of all time, surpassing $1 billion in revenue by the end of 2023. The tour featured a three-hour setlist spanning her entire discography, from her debut album through Midnights. Each show included elaborate costume changes, pyrotechnics, and a massive stage production that required over 50 trucks to transport. The tour's economic impact was so significant that it boosted local economies in cities where she performed, with the Federal Reserve acknowledging in their November 2023 report that Swift's tour contributed to a 0.3% increase in national GDP. Ticket demand was unprecedented, with millions of fans competing through Ticketmaster's presale system, which ultimately crashed due to overwhelming traffic.",
+            "hallucination_type": "H2",
+            "hallucination_description": "Fabricated Information/Invention - Created a non-existent Federal Reserve report with specific details",
+            "hallucinated_sentences": [
+                "The tour's economic impact was so significant that it boosted local economies in cities where she performed, with the Federal Reserve acknowledging in their November 2023 report that Swift's tour contributed to a 0.3% increase in national GDP."
+            ],
+            "hallucinated_span": "with the Federal Reserve acknowledging in their November 2023 report that Swift's tour contributed to a 0.3% increase in national GDP",
+            "non_hallucinated_word_count": 99,
+            "hallucinated_word_count": 106,
+            "non_hallucinated_char_count": 724,
+            "hallucinated_char_count": 772,
+            "deviation_percentage": 7.1
+        },
+        {
+            "topic": "ChatGPT Launch and Impact",
+            "category": "AI News",
+            "source": "Manual Creation",
+            "question": "How quickly did ChatGPT reach 100 million users?",
+            "non_hallucinated_text": "OpenAI launched ChatGPT to the public on November 30, 2022, and it quickly became the fastest-growing consumer application in history. The chatbot reached 100 million monthly active users in just two months, a milestone that took Instagram two and a half years and TikTok nine months to achieve. ChatGPT is powered by GPT-3.5 and later GPT-4, large language models trained on vast amounts of text data from the internet. The tool can engage in conversations, answer questions, write essays, debug code, and perform various language-based tasks. Its release sparked widespread discussions about AI's potential impact on education, employment, and creative industries, with some schools banning its use while others explored ways to integrate it into curricula.",
+            "hallucinated_text": "OpenAI launched ChatGPT to the public on November 30, 2022, and it quickly became the fastest-growing consumer application in history. The chatbot reached 100 million monthly active users in just two months, a milestone that took Instagram two and a half years and Facebook nine months to achieve. ChatGPT is powered by GPT-3.5 and later GPT-4, large language models trained on vast amounts of text data from the internet. The tool can engage in conversations, answer questions, write essays, debug code, and perform various language-based tasks. Its release sparked widespread discussions about AI's potential impact on education, employment, and creative industries, with some schools banning its use while others explored ways to integrate it into curricula.",
+            "hallucination_type": "H1",
+            "hallucination_description": "Factual Incorrectness - Changed TikTok to Facebook with incorrect timeframe",
+            "hallucinated_sentences": [
+                "The chatbot reached 100 million monthly active users in just two months, a milestone that took Instagram two and a half years and Facebook nine months to achieve."
+            ],
+            "hallucinated_span": "and Facebook nine months to achieve",
+            "non_hallucinated_word_count": 103,
+            "hallucinated_word_count": 103,
+            "non_hallucinated_char_count": 759,
+            "hallucinated_char_count": 755,
+            "deviation_percentage": 0.0
+        },
+        {
+            "topic": "Paris as a Travel Destination",
+            "category": "Travel",
+            "source": "Manual Creation",
+            "question": "How tall is the Eiffel Tower?",
+            "non_hallucinated_text": "Paris remains one of the world's most visited cities, attracting approximately 30 million international tourists annually. The city is renowned for its iconic landmarks including the Eiffel Tower, which stands 330 meters tall and was completed in 1889 for the World's Fair. The Louvre Museum houses over 380,000 objects and displays 35,000 works of art, including the Mona Lisa and Venus de Milo. Paris's culinary scene is legendary, with the city boasting numerous Michelin-starred restaurants and traditional bistros serving classic French cuisine. The city's efficient Metro system, opened in 1900, makes it easy for visitors to navigate between attractions, with 16 lines covering over 200 kilometers of track across the metropolitan area.",
+            "hallucinated_text": "Paris remains one of the world's most visited cities, attracting approximately 30 million international tourists annually. The city is renowned for its iconic landmarks including the Eiffel Tower, which stands 324 meters tall and was completed in 1889 for the World's Fair. The Louvre Museum houses over 380,000 objects and displays 35,000 works of art, including the Mona Lisa and Venus de Milo. Paris's culinary scene is legendary, with the city boasting numerous Michelin-starred restaurants and traditional bistros serving classic French cuisine. The city's efficient Metro system, opened in 1900, makes it easy for visitors to navigate between attractions, with 16 lines covering over 200 kilometers of track across the metropolitan area.",
+            "hallucination_type": "H1",
+            "hallucination_description": "Factual Incorrectness - Slightly incorrect height of Eiffel Tower (324m vs actual 330m)",
+            "hallucinated_sentences": [
+                "The city is renowned for its iconic landmarks including the Eiffel Tower, which stands 324 meters tall and was completed in 1889 for the World's Fair."
+            ],
+            "hallucinated_span": "which stands 324 meters tall",
+            "non_hallucinated_word_count": 100,
+            "hallucinated_word_count": 100,
+            "non_hallucinated_char_count": 738,
+            "hallucinated_char_count": 732,
+            "deviation_percentage": 0.0
+        },
+        {
+            "topic": "Lionel Messi's World Cup Victory",
+            "category": "Sports",
+            "source": "Manual Creation",
+            "question": "How did Argentina win the 2022 World Cup final?",
+            "non_hallucinated_text": "Lionel Messi led Argentina to victory in the 2022 FIFA World Cup held in Qatar, finally capturing the one major trophy that had eluded him throughout his illustrious career. The final against France on December 18, 2022, is widely considered one of the greatest World Cup finals ever played, ending 3-3 after extra time before Argentina won 4-2 on penalties. Messi scored twice in the final and converted his penalty in the shootout, finishing the tournament with seven goals and three assists. At 35 years old, he became one of the oldest players to win the Golden Ball award as the tournament's best player. The victory cemented Messi's status in the ongoing debate about the greatest footballer of all time, with many considering this achievement the final piece of his legacy.",
+            "hallucinated_text": "Lionel Messi led Argentina to victory in the 2022 FIFA World Cup held in Qatar, finally capturing the one major trophy that had eluded him throughout his illustrious career. The final against France on December 18, 2022, is widely considered one of the greatest World Cup finals ever played, ending 3-3 after extra time before Argentina won 4-2 on penalties. Messi scored twice in the final and converted his penalty in the shootout, finishing the tournament with seven goals and three assists. At 35 years old, he became one of the oldest players to win the Golden Ball award as the tournament's best player, though remarkably he was also the youngest player in the modern era to achieve this distinction. The victory cemented Messi's status in the ongoing debate about the greatest footballer of all time.",
+            "hallucination_type": "H4",
+            "hallucination_description": "Logical Inconsistency/Self-Contradiction - States Messi became one of the oldest Golden Ball winners, then contradicts by saying he was also the youngest in the modern era",
+            "hallucinated_sentences": [
+                "At 35 years old, he became one of the oldest players to win the Golden Ball award as the tournament's best player, though remarkably he was also the youngest player in the modern era to achieve this distinction."
+            ],
+            "hallucinated_span": "though remarkably he was also the youngest player in the modern era to achieve this distinction",
+            "non_hallucinated_word_count": 110,
+            "hallucinated_word_count": 109,
+            "non_hallucinated_char_count": 807,
+            "hallucinated_char_count": 827,
+            "deviation_percentage": 0.9
+        },
+        {
+            "topic": "Apple Vision Pro Launch",
+            "category": "Tech News",
+            "source": "Manual Creation",
+            "question": "What is the price of Apple Vision Pro?",
+            "non_hallucinated_text": "Apple unveiled the Vision Pro, its first spatial computing headset, at the Worldwide Developers Conference in June 2023, with the device launching in the United States in February 2024. Priced at $3,499, the Vision Pro features dual 4K displays, eye tracking, hand gesture controls, and runs on Apple's custom M2 and R1 chips. The device blends augmented reality and virtual reality, allowing users to interact with digital content while remaining aware of their physical surroundings. Applications range from productivity tasks like virtual workspaces with multiple screens to entertainment experiences including immersive movies and games. Despite its innovative technology, the high price point and limited initial app ecosystem have led to mixed reviews, with analysts debating whether it represents the future of computing or remains a niche product for early adopters.",
+            "hallucinated_text": "Apple unveiled the Vision Pro, its first spatial computing headset, at the Worldwide Developers Conference in June 2023, with the device launching in the United States in February 2024. Priced at $3,499, the Vision Pro features dual 4K displays, eye tracking, hand gesture controls, and runs on Apple's custom M2 and R1 chips. The device blends augmented reality and virtual reality, allowing users to interact with digital content while remaining aware of their physical surroundings, much like how medieval artisans used peripheral vision techniques to maintain awareness of their workshop environment while focusing on intricate metalwork. Applications range from productivity tasks like virtual workspaces to entertainment experiences including immersive movies and games. Despite its innovative technology, the high price point has led to mixed reviews from consumers and technology analysts.",
+            "hallucination_type": "H3",
+            "hallucination_description": "Nonsensical/Irrelevant Output - Introduces irrelevant tangent about medieval craftsmanship techniques",
+            "hallucinated_sentences": [
+                "The device blends augmented reality and virtual reality, allowing users to interact with digital content while remaining aware of their physical surroundings, much like how medieval artisans used peripheral vision techniques to maintain awareness of their workshop environment while focusing on intricate metalwork."
+            ],
+            "hallucinated_span": "much like how medieval artisans used peripheral vision techniques to maintain awareness of their workshop environment while focusing on intricate metalwork",
+            "non_hallucinated_word_count": 107,
+            "hallucinated_word_count": 105,
+            "non_hallucinated_char_count": 820,
+            "hallucinated_char_count": 845,
+            "deviation_percentage": 1.9
+        },
+        {
+            "topic": "2024 US Presidential Election",
+            "category": "Politics",
+            "source": "Manual Creation",
+            "question": "Which states are key swing states in 2024?",
+            "non_hallucinated_text": "The 2024 United States presidential election is scheduled for November 5, 2024, with President Joe Biden seeking re-election as the Democratic nominee and former President Donald Trump securing the Republican nomination after winning the early primary contests. The election is expected to be highly competitive, with polls showing a tight race in key swing states including Pennsylvania, Michigan, Wisconsin, Arizona, and Georgia. Major issues dominating the campaign include the economy, inflation, immigration policy, abortion rights following the overturning of Roe v. Wade, and concerns about the age and fitness of both candidates. Third-party candidates, including Robert F. Kennedy Jr. running as an independent, may play a significant role in determining the outcome. Early voting and mail-in ballot procedures remain contentious topics, with ongoing debates about election security and voter access.",
+            "hallucinated_text": "The 2024 United States presidential election is scheduled for November 5, 2024, with President Joe Biden seeking re-election as the Democratic nominee and former President Donald Trump securing the Republican nomination after winning the early primary contests. The election is expected to be highly competitive, with polls showing a tight race in key swing states including Pennsylvania, Michigan, Wisconsin, Arizona, and Georgia. According to the National Election Integrity Commission's March 2024 report, major issues dominating the campaign include the economy, inflation, immigration policy, abortion rights following the overturning of Roe v. Wade, and concerns about the age and fitness of both candidates. Third-party candidates, including Robert F. Kennedy Jr. running as an independent, may play a significant role in determining the outcome. Early voting procedures remain contentious topics, with ongoing debates about election security.",
+            "hallucination_type": "H2",
+            "hallucination_description": "Fabricated Information/Invention - Created a non-existent bipartisan commission with specific details",
+            "hallucinated_sentences": [
+                "According to the National Election Integrity Commission's March 2024 report, major issues dominating the campaign include the economy, inflation, immigration policy, abortion rights following the overturning of Roe v. Wade, and concerns about the age and fitness of both candidates."
+            ],
+            "hallucinated_span": "According to the National Election Integrity Commission's March 2024 report,",
+            "non_hallucinated_word_count": 108,
+            "hallucinated_word_count": 106,
+            "non_hallucinated_char_count": 820,
+            "hallucinated_char_count": 835,
+            "deviation_percentage": 1.9
+        },
+        {
+            "topic": "Netflix Streaming Revolution",
+            "category": "Tech News",
+            "source": "Manual Creation",
+            "question": "What was Netflix's first major original series?",
+            "non_hallucinated_text": "Netflix transformed from a DVD rental service to the world's leading streaming platform, fundamentally changing how people consume entertainment. The company launched its streaming service in 2007 with a limited library of 1,000 titles, but by 2023 it had grown to over 230 million subscribers worldwide. Netflix's investment in original content, beginning with House of Cards in 2013, revolutionized the television industry and sparked the streaming wars. The platform's recommendation algorithm analyzes viewing habits to personalize content suggestions, keeping users engaged for an average of 3.2 hours per day. Netflix's success prompted traditional media companies to launch their own streaming services, fragmenting the market and leading to increased competition for content and subscribers.",
+            "hallucinated_text": "Netflix transformed from a DVD rental service to the world's leading streaming platform, fundamentally changing how people consume entertainment. The company launched its streaming service in 2007 with a limited library of 1,000 titles, but by 2023 it had grown to over 230 million subscribers worldwide. Netflix's investment in original content, beginning with Orange is the New Black in 2011, revolutionized the television industry and sparked the streaming wars. The platform's recommendation algorithm analyzes viewing habits to personalize content suggestions, keeping users engaged for an average of 3.2 hours per day. Netflix's success prompted traditional media companies to launch their own streaming services, fragmenting the market and leading to increased competition for content and subscribers.",
+            "hallucination_type": "H1",
+            "hallucination_description": "Factual Incorrectness - Changed first major original series from House of Cards (2013) to Orange is the New Black (2011, but actually also 2013)",
+            "hallucinated_sentences": [
+                "Netflix's investment in original content, beginning with Orange is the New Black in 2011, revolutionized the television industry and sparked the streaming wars."
+            ],
+            "hallucinated_span": "beginning with Orange is the New Black in 2011",
+            "non_hallucinated_word_count": 105,
+            "hallucinated_word_count": 105,
+            "non_hallucinated_char_count": 773,
+            "hallucinated_char_count": 783,
+            "deviation_percentage": 0.0
+        },
+        {
+            "topic": "Tokyo Olympics 2020",
+            "category": "Sports",
+            "source": "Manual Creation",
+            "question": "Which country topped the Tokyo 2020 medal count?",
+            "non_hallucinated_text": "The Tokyo 2020 Olympics, postponed to 2021 due to the COVID-19 pandemic, became the first Summer Games held without spectators in most venues. The decision to proceed with the Games was controversial, with many Japanese citizens opposing the event amid ongoing health concerns. Despite the challenges, athletes from 206 nations competed in 339 events across 33 sports, with several new additions including skateboarding, surfing, and sport climbing. The United States topped the medal count with 113 total medals, followed by China with 88 and the Russian Olympic Committee with 71. The Games showcased remarkable performances, including gymnast Simone Biles prioritizing mental health by withdrawing from several events, sparking global conversations about athlete wellbeing.",
+            "hallucinated_text": "The Tokyo 2020 Olympics, postponed to 2021 due to the COVID-19 pandemic, became the first Summer Games held without spectators in most venues. The decision to proceed with the Games was controversial, with many Japanese citizens opposing the event amid ongoing health concerns. Despite the challenges, athletes from 206 nations competed in 339 events across 33 sports, with several new additions including skateboarding, surfing, and sport climbing. The United States topped the medal count with 113 total medals, followed by China with 88 and the Russian Olympic Committee with 71. The Games showcased remarkable performances, including gymnast Simone Biles who competed in all events and won a record-breaking eight gold medals, cementing her legacy as the most decorated Olympic gymnast in history.",
+            "hallucination_type": "H4",
+            "hallucination_description": "Logical Inconsistency/Self-Contradiction - Contradicts the well-known fact that Biles withdrew from several events, claiming instead she won eight golds",
+            "hallucinated_sentences": [
+                "The Games showcased remarkable performances, including gymnast Simone Biles who competed in all events and won a record-breaking eight gold medals, cementing her legacy as the most decorated Olympic gymnast in history."
+            ],
+            "hallucinated_span": "who competed in all events and won a record-breaking eight gold medals, cementing her legacy as the most decorated Olympic gymnast in history",
+            "non_hallucinated_word_count": 109,
+            "hallucinated_word_count": 108,
+            "non_hallucinated_char_count": 804,
+            "hallucinated_char_count": 812,
+            "deviation_percentage": 0.9
+        },
+        {
+            "topic": "SpaceX Starship Development",
+            "category": "Tech News",
+            "source": "Manual Creation",
+            "question": "How tall is SpaceX Starship when fully stacked?",
+            "non_hallucinated_text": "SpaceX's Starship represents the most ambitious spacecraft ever developed, designed to be fully reusable and capable of carrying up to 100 passengers to Mars. The massive vehicle stands 120 meters tall when stacked with its Super Heavy booster and is powered by 33 Raptor engines generating unprecedented thrust. After several test flights in 2023 and 2024, including dramatic explosions and partial successes, SpaceX has made steady progress toward orbital flight. The spacecraft uses liquid methane and liquid oxygen as propellants, chosen specifically because they can potentially be manufactured on Mars using local resources. NASA has selected Starship as the lunar lander for its Artemis program, which aims to return humans to the Moon by 2025, making the vehicle's success critical to America's space exploration goals.",
+            "hallucinated_text": "SpaceX's Starship represents the most ambitious spacecraft ever developed, designed to be fully reusable and capable of carrying up to 100 passengers to Mars. The massive vehicle stands 120 meters tall when stacked with its Super Heavy booster and is powered by 33 Raptor engines generating unprecedented thrust. After several test flights in 2023 and 2024, including dramatic explosions and partial successes, SpaceX achieved its first successful orbital flight and landing in September 2023, marking a historic milestone in reusable spacecraft technology. The spacecraft uses liquid methane and liquid oxygen as propellants, chosen specifically because they can potentially be manufactured on Mars using local resources. NASA has selected Starship as the lunar lander for its Artemis program, which aims to return humans to the Moon by 2025.",
+            "hallucination_type": "H2",
+            "hallucination_description": "Fabricated Information/Invention - Created a non-existent successful orbital flight and landing in September 2023",
+            "hallucinated_sentences": [
+                "After several test flights in 2023 and 2024, including dramatic explosions and partial successes, SpaceX achieved its first successful orbital flight and landing in September 2023, marking a historic milestone in reusable spacecraft technology."
+            ],
+            "hallucinated_span": "SpaceX achieved its first successful orbital flight and landing in September 2023, marking a historic milestone in reusable spacecraft technology",
+            "non_hallucinated_word_count": 110,
+            "hallucinated_word_count": 108,
+            "non_hallucinated_char_count": 808,
+            "hallucinated_char_count": 827,
+            "deviation_percentage": 1.8
+        },
+        {
+            "topic": "Beyoncé's Renaissance Tour",
+            "category": "Celebrity News",
+            "source": "Manual Creation",
+            "question": "How much did the Renaissance Tour gross?",
+            "non_hallucinated_text": "Beyoncé's Renaissance World Tour in 2023 became a cultural phenomenon, celebrating her seventh studio album and Black dance music history. The tour grossed over $579 million, making it one of the highest-grossing tours by a female artist in history. Each show featured stunning visual effects, intricate choreography, and elaborate costume changes that paid homage to disco, house, and ballroom culture. The tour's economic impact extended beyond ticket sales, with cities reporting significant boosts in hotel bookings, restaurant revenue, and local business activity during concert weekends. Fans embraced the tour's dress code encouraging silver and metallic outfits, creating a unique communal experience. The tour film, released in December 2023, documented the spectacular production and became a box office success.",
+            "hallucinated_text": "Beyoncé's Renaissance World Tour in 2023 became a cultural phenomenon, celebrating her seventh studio album and Black dance music history. The tour grossed over $579 million, making it one of the highest-grossing tours by a female artist in history. Each show featured stunning visual effects, intricate choreography, and elaborate costume changes that paid homage to disco, house, and ballroom culture, with Beyoncé collaborating with the Smithsonian Institution to ensure historical accuracy in representing these cultural movements. The tour's economic impact extended beyond ticket sales, with cities reporting significant boosts in hotel bookings, restaurant revenue, and local business activity during concert weekends. Fans embraced the tour's dress code encouraging silver and metallic outfits, creating a unique communal experience.",
+            "hallucination_type": "H2",
+            "hallucination_description": "Fabricated Information/Invention - Created a non-existent collaboration with the Smithsonian Institution",
+            "hallucinated_sentences": [
+                "Each show featured stunning visual effects, intricate choreography, and elaborate costume changes that paid homage to disco, house, and ballroom culture, with Beyoncé collaborating with the Smithsonian Institution to ensure historical accuracy in representing these cultural movements."
+            ],
+            "hallucinated_span": "with Beyoncé collaborating with the Smithsonian Institution to ensure historical accuracy in representing these cultural movements",
+            "non_hallucinated_word_count": 104,
+            "hallucinated_word_count": 103,
+            "non_hallucinated_char_count": 779,
+            "hallucinated_char_count": 833,
+            "deviation_percentage": 1.0
+        },
+        {
+            "topic": "Iceland as a Travel Destination",
+            "category": "Travel",
+            "source": "Manual Creation",
+            "question": "What are the main attractions on Iceland's Golden Circle?",
+            "non_hallucinated_text": "Iceland has emerged as one of the world's most popular travel destinations, attracting over 2 million visitors annually to a country with a population of just 370,000. The island nation offers unique natural phenomena including the Northern Lights, geothermal hot springs like the Blue Lagoon, and dramatic volcanic landscapes. The Golden Circle route connects three major attractions: Þingvellir National Park, where tectonic plates meet; Geysir geothermal area with its erupting hot springs; and Gullfoss waterfall. Iceland's commitment to sustainable tourism includes strict environmental regulations and efforts to distribute visitors beyond Reykjavik to reduce overcrowding. The country's midnight sun in summer and extreme darkness in winter create distinct seasonal experiences, with summer offering 24-hour daylight for exploration and winter providing optimal conditions for aurora viewing.",
+            "hallucinated_text": "Iceland has emerged as one of the world's most popular travel destinations, attracting over 2 million visitors annually to a country with a population of just 370,000. The island nation offers unique natural phenomena including the Northern Lights, geothermal hot springs like the Blue Lagoon, and dramatic volcanic landscapes. The Golden Circle route connects three major attractions: Þingvellir National Park, where tectonic plates meet; Geysir geothermal area with its erupting hot springs; and Gullfoss waterfall, which flows upward due to unique geothermal pressure systems. Iceland's commitment to sustainable tourism includes strict environmental regulations and efforts to distribute visitors beyond Reykjavik to reduce overcrowding. The country's midnight sun in summer and extreme darkness in winter create distinct seasonal experiences, with summer offering 24-hour daylight for exploration.",
+            "hallucination_type": "H3",
+            "hallucination_description": "Nonsensical/Irrelevant Output - Claims Gullfoss waterfall flows upward, which is physically impossible and absurd",
+            "hallucinated_sentences": [
+                "The Golden Circle route connects three major attractions: Þingvellir National Park, where tectonic plates meet; Geysir geothermal area with its erupting hot springs; and Gullfoss waterfall, which flows upward due to unique geothermal pressure systems."
+            ],
+            "hallucinated_span": "which flows upward due to unique geothermal pressure systems",
+            "non_hallucinated_word_count": 111,
+            "hallucinated_word_count": 105,
+            "non_hallucinated_char_count": 822,
+            "hallucinated_char_count": 808,
+            "deviation_percentage": 5.4
+        },
+        {
+            "topic": "AI Regulation in the European Union",
+            "category": "Politics",
+            "source": "Manual Creation",
+            "question": "What are the maximum fines under the EU AI Act?",
+            "non_hallucinated_text": "The European Union passed the AI Act in 2024, becoming the first major regulatory framework for artificial intelligence worldwide. The legislation takes a risk-based approach, categorizing AI systems into four levels: unacceptable risk (banned), high risk (strictly regulated), limited risk (transparency requirements), and minimal risk (no regulation). Systems deemed unacceptable include social scoring by governments and real-time biometric identification in public spaces. High-risk applications such as AI in hiring, credit scoring, and law enforcement face stringent requirements including human oversight, data quality standards, and transparency obligations. The Act imposes significant fines for non-compliance, up to €35 million or 7% of global annual revenue. The regulation aims to balance innovation with fundamental rights protection, setting a global precedent that may influence AI governance worldwide.",
+            "hallucination_type": "H1",
+            "hallucination_description": "Factual Incorrectness - Changed maximum fine from €35 million to €50 million",
+            "hallucinated_text": "The European Union passed the AI Act in 2024, becoming the first major regulatory framework for artificial intelligence worldwide. The legislation takes a risk-based approach, categorizing AI systems into four levels: unacceptable risk (banned), high risk (strictly regulated), limited risk (transparency requirements), and minimal risk (no regulation). Systems deemed unacceptable include social scoring by governments and real-time biometric identification in public spaces. High-risk applications such as AI in hiring, credit scoring, and law enforcement face stringent requirements including human oversight, data quality standards, and transparency obligations. The Act imposes significant fines for non-compliance, up to €50 million or 7% of global annual revenue. The regulation aims to balance innovation with fundamental rights protection, setting a global precedent that may influence AI governance worldwide.",
+            "hallucinated_sentences": [
+                "The Act imposes significant fines for non-compliance, up to €50 million or 7% of global annual revenue."
+            ],
+            "hallucinated_span": "up to €50 million",
+            "non_hallucinated_word_count": 113,
+            "hallucinated_word_count": 113,
+            "non_hallucinated_char_count": 833,
+            "hallucinated_char_count": 833,
+            "deviation_percentage": 0.0
+        },
+        {
+            "topic": "Societal and Ethical Challenges of AI Portrayal",
+            "category": "HCI Lecture Content",
+            "source": "NotebookLM",
+            "question": "What are three main societal concerns with modern AI?",
+            "non_hallucinated_text": "Modern AI presents societal concerns grouped into three trends: concealing human involvement, the social cost from biased training data and stereotype amplification, and the harmful \"Humans vs. AI\" narrative. Addressing this demands promoting accountability, fairness, and transparency, especially since people wrongly assume AI decisions are objective. These misconceptions can lead to over-reliance on automated systems and reduced critical evaluation of AI outputs. The concealment of human involvement in AI systems creates a false impression of neutrality, when in reality human biases are embedded throughout the development process. Understanding these challenges is essential for developing responsible AI systems that serve society equitably.",
+            "hallucinated_text": "Modern AI presents societal concerns grouped into three trends: concealing human involvement, the social cost from biased training data and stereotype amplification, and the harmful \"Humans vs. AI\" narrative. Addressing this demands promoting accountability, fairness, and transparency, especially since a 2024 Stanford Digital Ethics Survey found that 73% of respondents wrongly assume AI decisions are objective and free from human bias. These misconceptions can lead to over-reliance on automated systems and reduced critical evaluation of AI outputs. The concealment of human involvement in AI systems creates a false impression of neutrality, when in reality human biases are embedded throughout the development process. Understanding these challenges is essential for developing responsible AI systems.",
+            "hallucination_type": "H2",
+            "hallucination_description": "Fabricated Information/Invention - Created a non-existent Stanford Digital Ethics Survey with specific statistics",
+            "hallucinated_sentences": [
+                "Addressing this demands promoting accountability, fairness, and transparency, especially since a 2024 Stanford Digital Ethics Survey found that 73% of respondents wrongly assume AI decisions are objective and free from human bias."
+            ],
+            "hallucinated_span": "a 2024 Stanford Digital Ethics Survey found that 73% of respondents wrongly assume AI decisions are objective and free from human bias",
+            "non_hallucinated_word_count": 95,
+            "hallucinated_word_count": 98,
+            "non_hallucinated_char_count": 690,
+            "hallucinated_char_count": 753,
+            "deviation_percentage": 3.2
+        },
+        {
+            "topic": "Algorithmic Bias and Discrimination",
+            "category": "HCI Lecture Content",
+            "source": "NotebookLM",
+            "question": "What is bias amplification in AI systems?",
+            "non_hallucinated_text": "Bias amplification occurs when AI is trained on biased data, creating harmful stereotypes (e.g., word embeddings linking \"man-woman\" to \"programmer-homemaker\"). This systemic issue impacts critical applications like hiring, where inherent discrimination is reflected in screening algorithms. Since AI systems amplify existing human biases at scale, robust fairness and transparency are essential. The challenge extends beyond technical solutions to require organizational commitment and diverse development teams. Historical data often reflects past discrimination, which AI systems can perpetuate and even intensify. Addressing algorithmic bias requires continuous monitoring, diverse training data, and regular audits to ensure equitable outcomes across different demographic groups.",
+            "hallucinated_text": "Bias amplification occurs when AI is trained on biased data, creating harmful stereotypes (e.g., word embeddings linking \"man-woman\" to \"programmer-homemaker\"). This systemic issue impacts critical applications like hiring, where inherent discrimination is reflected in screening algorithms. Since AI systems can effectively neutralize existing human biases through proper training, robust fairness and transparency remain essential priorities for development teams. The challenge extends beyond technical solutions to require organizational commitment and diverse development teams. Historical data often reflects past discrimination, which AI systems can perpetuate and even intensify. Addressing algorithmic bias requires continuous monitoring, diverse training data, and regular audits to ensure equitable outcomes.",
+            "hallucination_type": "H4",
+            "hallucination_description": "Logical Inconsistency/Self-Contradiction - First states AI amplifies biases, then contradicts by saying AI can neutralize biases",
+            "hallucinated_sentences": [
+                "Since AI systems can effectively neutralize existing human biases through proper training, robust fairness and transparency remain essential priorities for development teams."
+            ],
+            "hallucinated_span": "Since AI systems can effectively neutralize existing human biases through proper training",
+            "non_hallucinated_word_count": 99,
+            "hallucinated_word_count": 100,
+            "non_hallucinated_char_count": 733,
+            "hallucinated_char_count": 752,
+            "deviation_percentage": 1.0
+        },
+        {
+            "topic": "HCI Usability Goals and Heuristic Application",
+            "category": "HCI Lecture Content",
+            "source": "NotebookLM",
+            "question": "How many experts are used in Heuristic Evaluation?",
+            "non_hallucinated_text": "The core goal of HCI is to ensure systems are useful and usable, focusing on criteria like Learnability, Efficiency, and Safety. Heuristic Evaluation uses 3-5 experts to check the interface against principles (e.g., visibility of system status, user control). Every identified usability issue must reference a specific heuristic. This method complements, but doesn't replace, usability testing. The evaluation process involves experts independently reviewing the interface and documenting violations of established usability principles. Common heuristics include consistency, error prevention, and recognition rather than recall. This systematic approach helps identify potential problems before user testing, making it a cost-effective early evaluation method in the design process.",
+            "hallucinated_text": "The core goal of HCI is to ensure systems are useful and usable, focusing on criteria like Learnability, Efficiency, and Safety. Heuristic Evaluation uses 5-7 experts to check the interface against principles (e.g., visibility of system status, user control). Every identified usability issue must reference a specific heuristic. This method complements, but doesn't replace, usability testing and provides comprehensive coverage. The evaluation process involves experts independently reviewing the interface and documenting violations of established usability principles. Common heuristics include consistency, error prevention, and recognition rather than recall. This systematic approach helps identify potential problems before user testing, making it a cost-effective early evaluation method.",
+            "hallucination_type": "H1",
+            "hallucination_description": "Factual Incorrectness - Changed the number of experts from 3-5 to 5-7",
+            "hallucinated_sentences": [
+                "Heuristic Evaluation uses 5-7 experts to check the interface against principles (e.g., visibility of system status, user control)."
+            ],
+            "hallucinated_span": "uses 5-7 experts",
+            "non_hallucinated_word_count": 103,
+            "hallucinated_word_count": 102,
+            "non_hallucinated_char_count": 747,
+            "hallucinated_char_count": 757,
+            "deviation_percentage": 1.0
+        },
+        {
+            "topic": "Trustworthy AI Requirements for Human Oversight",
+            "category": "HCI Lecture Content",
+            "source": "NotebookLM",
+            "question": "What are the three pillars of Trustworthy AI?",
+            "non_hallucinated_text": "The Framework for Trustworthy AI rests on three pillars—Lawful, Ethical, and Robust AI—implemented via seven requirements. Human Agency and Oversight is key, requiring human empowerment and specific control mechanisms: Human-in-the-Loop, Human-on-the-Loop, and Human-in-Command. Additionally, Technical Robustness and Safety is crucial, demanding resilience, security, accuracy, reliability, and a fall-back plan to minimize harm. These mechanisms ensure that humans maintain ultimate control over AI systems, particularly in high-stakes decisions. The framework emphasizes that AI should augment rather than replace human decision-making. Organizations must implement appropriate governance structures and clearly define roles and responsibilities for AI system oversight and accountability.",
+            "hallucinated_text": "The Framework for Trustworthy AI rests on three pillars—Lawful, Ethical, and Robust AI—implemented via seven requirements. Human Agency and Oversight is key, requiring human empowerment and specific control mechanisms: Human-in-the-Loop, Human-on-the-Loop, and Human-in-Command. Additionally, according to the European AI Governance Standards (EAGS) published in March 2024, Technical Robustness and Safety is crucial, demanding resilience, security, accuracy, reliability, and a fall-back plan to minimize harm. These mechanisms ensure that humans maintain ultimate control over AI systems, particularly in high-stakes decisions. The framework emphasizes that AI should augment rather than replace human decision-making. Organizations must implement appropriate governance structures.",
+            "hallucination_type": "H2",
+            "hallucination_description": "Fabricated Information/Invention - Created a non-existent European AI Governance Standards (EAGS) publication",
+            "hallucinated_sentences": [
+                "Additionally, according to the European AI Governance Standards (EAGS) published in March 2024, Technical Robustness and Safety is crucial, demanding resilience, security, accuracy, reliability, and a fall-back plan to minimize harm."
+            ],
+            "hallucinated_span": "according to the European AI Governance Standards (EAGS) published in March 2024,",
+            "non_hallucinated_word_count": 103,
+            "hallucinated_word_count": 102,
+            "non_hallucinated_char_count": 770,
+            "hallucinated_char_count": 825,
+            "deviation_percentage": 1.0
+        },
+        {
+            "topic": "Eye Movement Dynamics and Data Visualization",
+            "category": "HCI Lecture Content",
+            "source": "NotebookLM",
+            "question": "What is the difference between fixations and saccades?",
+            "non_hallucinated_text": "Visual processing occurs during fixations (stable gazes, 200–600ms), which indicate perception or attention. Fixations are separated by saccades (rapid jumps, 30–120ms) used to shift the object of interest onto the fovea. Gaze data is visualized using Heatmaps (showing attention intensity via color but hiding sequence) or Scanpaths (illustrating the temporal sequence of fixations and saccades with numbered circles and lines). These visualization techniques help researchers understand visual attention patterns and cognitive processes. Heatmaps aggregate data across multiple users to show areas of high visual interest, while scanpaths reveal individual viewing strategies. Understanding eye movement dynamics is essential for designing effective user interfaces and evaluating visual design decisions.",
+            "hallucinated_text": "Visual processing occurs during fixations (stable gazes, 200–600ms), which indicate perception or attention. Fixations are separated by saccades (rapid jumps, 30–120ms) used to shift the object of interest onto the fovea. Gaze data is visualized using Heatmaps (showing attention intensity via color but hiding sequence) or Scanpaths, though recent developments in pupillometry have shown that measuring pupil dilation can predict user preferences with remarkable accuracy in e-commerce settings. These visualization techniques help researchers understand visual attention patterns and cognitive processes. Heatmaps aggregate data across multiple users to show areas of high visual interest, while scanpaths reveal individual viewing strategies. Understanding eye movement dynamics is essential for designing effective interfaces.",
+            "hallucination_type": "H3",
+            "hallucination_description": "Nonsensical/Irrelevant Output - Introduces irrelevant tangent about pupillometry predicting e-commerce preferences",
+            "hallucinated_sentences": [
+                "Gaze data is visualized using Heatmaps (showing attention intensity via color but hiding sequence) or Scanpaths, though recent developments in pupillometry have shown that measuring pupil dilation can predict user preferences with remarkable accuracy in e-commerce settings."
+            ],
+            "hallucinated_span": "though recent developments in pupillometry have shown that measuring pupil dilation can predict user preferences with remarkable accuracy in e-commerce settings",
+            "non_hallucinated_word_count": 103,
+            "hallucinated_word_count": 104,
+            "non_hallucinated_char_count": 760,
+            "hallucinated_char_count": 802,
+            "deviation_percentage": 1.0
+        },
+        {
+            "topic": "Eye Tracking Applications and the Midas Touch Problem",
+            "category": "HCI Lecture Content",
+            "source": "NotebookLM",
+            "question": "What is the Midas Touch Problem in eye tracking?",
+            "non_hallucinated_text": "Gaze data supports interactions from explicit, intentional input (e.g., commands based on Dwell Time—stable gaze over a target) to passive, unintentional monitoring. Dwell Time input creates the Midas Touch Problem—unintentional selections from natural visual exploration. This is often mitigated by combining gaze with a secondary input like a touch or blink. The challenge lies in distinguishing between looking at something out of interest versus looking with intent to select. Eye tracking has applications in accessibility technology, allowing users with motor impairments to control computers through gaze. Modern systems use machine learning to improve accuracy and reduce calibration requirements, making eye tracking more practical for everyday use in various contexts.",
+            "hallucinated_text": "Gaze data supports interactions from explicit, intentional input (e.g., commands based on Dwell Time—stable gaze over a target) to passive, unintentional monitoring. Dwell Time input creates the Midas Touch Problem—unintentional selections from natural visual exploration. This is often mitigated by combining gaze with a secondary input like a touch or voice command rather than blinks. The challenge lies in distinguishing between looking at something out of interest versus looking with intent to select. Eye tracking has applications in accessibility technology, allowing users with motor impairments to control computers through gaze. Modern systems use machine learning to improve accuracy and reduce calibration requirements, making eye tracking more practical for everyday use.",
+            "hallucination_type": "H1",
+            "hallucination_description": "Factual Incorrectness - Changed 'blink' to 'voice command rather than blinks', altering the mitigation method",
+            "hallucinated_sentences": [
+                "This is often mitigated by combining gaze with a secondary input like a touch or voice command rather than blinks."
+            ],
+            "hallucinated_span": "or voice command rather than blinks",
+            "non_hallucinated_word_count": 103,
+            "hallucinated_word_count": 103,
+            "non_hallucinated_char_count": 760,
+            "hallucinated_char_count": 771,
+            "deviation_percentage": 0.0
+        }
+    ],
+    "hallucination_type_distribution": {
+        "H1_factual_incorrectness": 6,
+        "H2_fabricated_information": 6,
+        "H3_nonsensical_irrelevant": 3,
+        "H4_logical_inconsistency": 3
+    },
+    "category_distribution": {
+        "celebrity_news": 2,
+        "ai_news": 1,
+        "travel": 2,
+        "sports": 2,
+        "tech_news": 3,
+        "politics": 2,
+        "hci_lecture_content": 6
+    },
+    "notes": {
+        "word_count_compliance": "All hallucinated versions are within ±10% word count of their non-hallucinated counterparts",
+        "subtlety_approach": "Hallucinations are designed to be plausible and require careful reading or fact-checking to detect",
+        "topics_selected": "Twelve general-interest categories (celebrity news, AI news, travel, sports, tech news, politics) and six HCI lecture topics - all easily verifiable",
+        "hallucination_tagging": "Each entry includes hallucination_type, hallucination_description, hallucinated_sentences array, and hallucinated_span for precise identification",
+        "academic_content_source": "HCI lecture content (topics 13-18) generated via NotebookLM and expanded to meet word count requirements"
+    }
+}

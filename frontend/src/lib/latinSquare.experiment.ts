@@ -1,5 +1,5 @@
 import { TrialItem } from '../types.experiment';
-import { allTrials } from '../data/trials.experiment';
+import { getTrials } from '../data/trialLoader';
 
 /**
  * Hash participant ID to a deterministic index.
@@ -76,6 +76,7 @@ function rotateArray<T>(array: T[], offset: number): T[] {
  */
 export const getTrialsForParticipant = (participantId: string, selectedQuestionIds?: number[]): TrialItem[] => {
     // Step 1: Filter trials if question IDs are specified
+    const allTrials = getTrials();
     const trials = selectedQuestionIds && selectedQuestionIds.length > 0
         ? allTrials.filter(t => selectedQuestionIds.includes(t.questionId))
         : [...allTrials];
@@ -147,6 +148,7 @@ export const analyzeOrderingBalance = (participantIds: string[], selectedQuestio
     const rotations = new Set<number>();
 
     // Get trials for analysis
+    const allTrials = getTrials();
     const sampleTrials = selectedQuestionIds && selectedQuestionIds.length > 0
         ? allTrials.filter(t => selectedQuestionIds.includes(t.questionId))
         : allTrials;

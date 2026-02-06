@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { allTrials } from '../data/trials.experiment';
+import { getTrials } from '../data/trialLoader';
 
 interface Props {
     onConfirm: (selectedIds: number[]) => void;
@@ -10,6 +10,7 @@ export const TopicSelectionView: React.FC<Props> = ({ onConfirm, onSkip }) => {
     const [selectedIds, setSelectedIds] = useState<number[]>([]);
 
     // Get unique questions (topics)
+    const allTrials = getTrials();
     const uniqueQuestions = Array.from(new Set(allTrials.map(t => t.questionId)))
         .map(id => allTrials.find(t => t.questionId === id)!)
         .sort((a, b) => a.questionId - b.questionId);
