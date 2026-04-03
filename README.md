@@ -8,8 +8,6 @@
 
 ### 1. Backend
 
-The backend is a Python FastAPI service that handles eye tracking and Gemini integration.
-
 **Requirements:**
 - Python 3.10 (required for Tobii Pro SDK compatibility)
 - Tobii Pro eye tracker 
